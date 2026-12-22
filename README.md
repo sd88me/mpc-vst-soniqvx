@@ -1,0 +1,33 @@
+# VFX Beta
+
+A VFX synthesizer emulation for Akai MPC standalone (MPC OS 3.10.1 or later), as a VST2 plugin. The engine is a port of MAME's
+chip models with the Musashi 68000 core. **You need your own ROM dumps; none are included.**
+
+![PLAY](docs/skin-preview/play.png)
+![FILTER](docs/skin-preview/filter.png)
+
+- Tabs: PLAY, WAVE, FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
+- Every voice, sound and effect setting, read back from the synth's own memory. Edits are saved in the MPC project.
+- Test version. Tried on an MPC Live III only; the 32-bit build has not been run inside MPC.
+
+## ROMs
+Put these in `vfx-roms/` inside the plugin folder, under any names:
+
+| What | Size | CRC-32 |
+| --- | --- | --- |
+| VFX OS 2.30, low | 64 KB | `6a93f5b4` |
+| VFX OS 2.30, high | 64 KB | `86994661` |
+| u14 | 512 KB | `85592299` |
+| u15 | 512 KB | `a7deec02` (or the older dump, `c0055975`) |
+| u16 | 512 KB | `c3ddaf95` |
+
+## Build
+- `./build-plugin.sh` makes `build/sd88me - VST - VFX Beta/`; `./build-plugin.sh test` only the x86 library for the tests.
+- `tests/run.sh` runs the offline checks (needs ROMs in `private/roms/`).
+- `python3 tools/package_tester.py` makes the zip for testers in `dist/`, and stops if a ROM is in the folder.
+
+Start with [docs/HANDOFF.md](docs/HANDOFF.md); [docs/EDITING.md](docs/EDITING.md) explains how the synth takes edits.
+
+## Licence
+BSD-3-Clause, with MAME (BSD-3-Clause) and Musashi (MIT) code: see [LICENCES.txt](LICENCES.txt). Not affiliated with the maker of
+the original instrument or with Akai.
