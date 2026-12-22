@@ -17,8 +17,18 @@ If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
 - VFX set complete. u15.bin is the user's dump with its one-byte shift undone (drop the first byte, append FF): SHA-1 matches MAME's corrected u58/u35.
 - SD-1/32 v4.10 firmware matches MAME. Missing: u37.bin, u38.bin. SD-1 mode is written but has never been run.
 
+## Plugin ("VFX Beta", uid VfxB)
+- `src/VfxPlugin.cpp`: audio thread runs the machine; a worker loads ROMs, boots (3.4 s of machine time at full speed) and tells the MPC what the display and lamps show.
+  Parameters are frozen in the order at the top of the file; `tools/make_skin.py` uses the same numbers. All MIDI goes to channel 1; program changes are dropped.
+- Display = 80 film strip pictures on 80 parameters (MPC cuts live text at 31 characters and has no fixed-width font).
+- `roms.h` finds ROMs by CRC in `vfx-roms/` whatever their names, and repairs the old one-byte-late u15 dump.
+- Project state = Machine::save (about 44 KB, everything but the 2 MB echo memory). `tests/snapshot.cpp`: a restored machine plays on identically.
+- `./build-plugin.sh` -> `build/sd88me - VST - VFX Beta/` (no ROMs inside). `tests/plugin_test.cpp` drives the .so like the MPC; compare displays with all(), names blink.
+- Passed on x86 and on the Force (from /tmp, outside MPC). Force: average 0.94 ms of a 2.90 ms block, worst 3.53, 36 blocks over 2 ms, at normal priority with MPC running: watch for clicks.
+  A suspect: the firmware clears the 2 MB echo memory when effects change (esp.h, hostWrite 0x12).
+
 ## Next
-1. Save battery RAM and state with the project; skip the 4 s boot with a snapshot.
-2. SDK plugin shell (~/mpc-plugin-builder-sdk-next, template mpc-vst-weasel208), then the skin.
-3. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound".
+1. Install on the Live III (it was off the network on 2026-12-22; ask before restarting MPC), put the ROMs in vfx-roms/, let the user play it.
+2. VFX-style skin, Sounds mode tile, presets in the MPC's PRESET menu, favourites with the naming keyboard.
+3. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).
 Local git only, no remote. Nothing installed on any device.

@@ -4,25 +4,27 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
-#include <deque>
+#include "fifo.h"
 
 class Panel {
 public:
 	enum { UNDERLINE = 1, BLINK = 2 };
 	char text[2][41]; uint8_t attr[2][40]; uint8_t light[64]; uint32_t revision = 0;
-	std::deque<uint8_t> tx;    // to the main board
+	Fifo<256> tx;    // to the main board
 
 	Panel() { reset(); }
 	void reset() { tx.clear(); clear(); memset(light, 0, sizeof light); cal = lgt = false; cur = 0; sx = sy = 0; last = 0; }
-	void button(int n, bool down) { tx.push_back((down ? 0x80 : 0) | (n & 0x3f)); tx.push_back(0); }
+	void button(int n, bool down) { tx.push((down ? 0x80 : 0) | (n & 0x3f)); tx.push(0); }
 
 	void receive(uint8_t d) {
-		if (cal) { if (d == 0xfd) tx.push_back(0xff); cal = false; return; }
+		if (cal) { if (d == 0xfd) tx.push(0xff); cal = false; return; }
 		if (lgt) { light[d & 0x3f] = d >> 6; lgt = false; revision++; return; }
 		if (d == 0xfb) { cal = true; return; }
 		if (d == 0xff) { lgt = true; return; }
 		display(d);
 	}
+	template<class A> void visit(A &a) { a(text); a(attr); a(light); a(tx); a(x); a(y); a(sx); a(sy); a(cur); a(last); a(cal); a(lgt); }
+	void restored() { x = unsigned(x) % 40; sx = unsigned(sx) % 40; y &= 1; sy &= 1; text[0][40] = text[1][40] = 0; revision++; }
 private:
 	int x = 0, y = 0, sx = 0, sy = 0; uint8_t cur = 0, last = 0; bool cal = false, lgt = false;
 	void clear() { for (auto &l : text) { memset(l, ' ', 40); l[40] = 0; } memset(attr, 0, sizeof attr); x = y = 0; cur = 0; revision++; }

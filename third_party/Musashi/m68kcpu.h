@@ -1017,7 +1017,8 @@ typedef struct
 } m68ki_cpu_core;
 
 
-extern M68K_TLS m68ki_cpu_core m68ki_cpu;
+extern M68K_TLS m68ki_cpu_core *m68ki_cpu_p;
+#define m68ki_cpu (*m68ki_cpu_p)
 extern M68K_TLS sint           m68ki_remaining_cycles;
 extern M68K_TLS uint           m68ki_tracing;
 extern const uint8    m68ki_shift_8_table[];

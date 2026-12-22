@@ -22,6 +22,11 @@ public:
 		dirty = true;
 	}
 
+	// Snapshot: everything but the delay memory (2 MB), so only a sounding echo is lost.
+	template<class A> void visit(A &a) { a(regs); a(instr); a(r); a(last); a(dolLatch); a(dilLatch); a(dadrLatch); a(gprLatch); a(instrLatch); a(ramSel); a(ran); }
+	void clearRam() { std::fill(dram.begin(), dram.end(), 0); }
+	void restored() { clearRam(); dirty = true; r.memshift &= 31; }
+
 	uint8_t hostRead(int o) const {
 		switch (o) {
 			case 0: case 1: case 2: return gprLatch >> (16 - 8 * o);

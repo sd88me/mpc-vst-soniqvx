@@ -6,7 +6,7 @@
 #include "esp.h"
 #include "duart.h"
 #include "panel.h"
-#include <deque>
+#include "roms.h"
 #include <string>
 #include <vector>
 
@@ -19,18 +19,19 @@ public:
 	std::vector<uint8_t> ram, seqram;         // big-endian, battery backed
 	std::vector<int16_t> wave0, wave1;
 	uint16_t analog[8] = { 0x7fc0, 0x0000, 0xffc0, 0xccc0, 0xffc0, 0xffc0, 0x7fc0, 0x5540 };
-	std::deque<uint8_t> midiIn;
-	std::vector<uint8_t> midiOut;
+	Fifo<4096> midiIn;
 	int64_t now = 0, base = 0;                // CPU cycles
 	double cpuHz = 10e6;
 
 	Machine(); ~Machine();
 	bool load(Model m, const std::string &dir, std::string &err);
+	void save(std::vector<uint8_t> &out);       // call both outside enter()/leave()
+	bool restore(const uint8_t *p, size_t n);  // needs load(); false: not a snapshot of this firmware
 	void reset();
 	void enter(); void leave();                // bracket every run of tick() on a thread
 	void tick(int32_t &l, int32_t &r);        // one output sample
 	double sampleRate() const { return cpuHz / (16 * otis.voices()); }
-	void midi(uint8_t b) { midiIn.push_back(b); }
+	void midi(uint8_t b) { midiIn.push(b); }
 
 	unsigned rd8(uint32_t a), rd16(uint32_t a);
 	void wr8(uint32_t a, unsigned d), wr16(uint32_t a, unsigned d);
@@ -44,6 +45,9 @@ private:
 	int64_t sampleEnd = 0, panelAt = 0, midiAt = 0;
 	bool espHalted = true, duartLine = false, running = false;
 	uint8_t outPort = 0xff;
+	uint32_t osCrc = 0;
+	template<class A> void visit(A &a);
+	void cpuReset();
 	int64_t cycleNow() const;
 	void lines();
 	void duartTx(int ch, uint8_t b) override;

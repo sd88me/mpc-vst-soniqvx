@@ -78,7 +78,7 @@ const char *const m68ki_cpu_names[] =
 #endif /* M68K_LOG_ENABLE */
 
 /* The CPU core */
-M68K_TLS m68ki_cpu_core m68ki_cpu = {0};
+M68K_TLS m68ki_cpu_core *m68ki_cpu_p;
 
 #if M68K_EMULATE_ADDRESS_ERROR
 #ifdef _BSD_SETJMP_H
@@ -1171,13 +1171,13 @@ unsigned int m68k_context_size(void)
 
 unsigned int m68k_get_context(void* dst)
 {
-	if(dst) *(m68ki_cpu_core*)dst = m68ki_cpu;
+	(void)dst; /* the caller owns the state: see m68k_set_context */
 	return sizeof(m68ki_cpu_core);
 }
 
 void m68k_set_context(void* src)
 {
-	if(src) m68ki_cpu = *(m68ki_cpu_core*)src;
+	m68ki_cpu_p = (m68ki_cpu_core*)src;
 }
 
 /* ======================================================================== */

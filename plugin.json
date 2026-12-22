@@ -1,0 +1,16 @@
+{
+  "name": "VFX Beta",
+  "manufacturer": "sd88me",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "VfxB",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/vfxbeta-arm32.so",
+  "file64": "VST/vfxbeta-arm64.so",
+  "description": "A VFX family synthesizer emulation built on MAME's chip models. Needs your own ROM dumps in vfx-roms/ inside the plugin folder.",
+  "author": "sd88me",
+  "license": "BSD-3-Clause"
+}

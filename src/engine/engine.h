@@ -9,6 +9,7 @@ public:
 	Machine m;
 	void setRate(double hz) { host = hz; build(); }
 	void reset() { m.reset(); memset(hl, 0, sizeof hl); memset(hr, 0, sizeof hr); pos = 0; w = 0; }
+	void clearTail() { memset(hl, 0, sizeof hl); memset(hr, 0, sizeof hr); }
 	void render(float *l, float *r, int n) {
 		m.enter();
 		const double step = m.sampleRate() / host;

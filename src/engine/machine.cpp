@@ -38,53 +38,85 @@ Machine::Machine() : ram(0x10000), seqram(0x50000), wave0(1 << 20), wave1(1 << 2
 }
 Machine::~Machine() { if (cur == this) cur = nullptr; }
 void Machine::enter() { m68k_set_context(cpu.data()); cur = this; }
-void Machine::leave() { m68k_get_context(cpu.data()); cur = nullptr; }
-
-static bool slurp(const std::string &p, std::vector<uint8_t> &v, size_t want, std::string &err) {
-	FILE *f = fopen(p.c_str(), "rb");
-	if (!f) { err = "missing " + p; return false; }
-	v.assign(want, 0); const size_t n = fread(v.data(), 1, want, f); fclose(f);
-	if (n != want) { err = "short file " + p; return false; }
-	return true;
-}
+void Machine::leave() { m68k_set_context(nullptr); cur = nullptr; }
 
 bool Machine::load(Model m, const std::string &d, std::string &err) {
 	model = m;
-	std::vector<uint8_t> lo, hi, a, b, n;
-	os.assign(0x40000, 0xff);
 	const bool sd = m == SD1_32;
-	const size_t loN = sd ? 0x20000 : 0x10000;
-	if (!slurp(d + (sd ? "/sd1_32v-v410-low.bin" : "/VFX2.3Low.BIN"), lo, loN, err) ||
-	    !slurp(d + (sd ? "/sd1_32v-v410-hig.bin" : "/VFX2.3High.BIN"), hi, 0x10000, err) ||
-	    !slurp(d + "/u14.bin", a, 0x80000, err) || !slurp(d + "/u15.bin", b, 0x80000, err) || !slurp(d + "/u16.bin", n, 0x80000, err)) return false;
+	Roms roms; roms.scan(d);
+	std::vector<int> need = { sd ? Roms::SD_LO : Roms::VFX_LO, sd ? Roms::SD_HI : Roms::VFX_HI, Roms::U14, Roms::U15, Roms::U16 };
+	if (sd) { need.push_back(Roms::U37); need.push_back(Roms::U38); }
+	err.clear();
+	for (int i : need) if (roms.f[i].empty()) err += (err.empty() ? "" : ", ") + std::string(Roms::name(i));
+	if (!err.empty()) return false;
+	const auto &lo = roms.f[need[0]], &hi = roms.f[need[1]], &a = roms.f[Roms::U14], &b = roms.f[Roms::U15], &n = roms.f[Roms::U16];
+	os.assign(0x40000, 0xff);
 	for (size_t i = 0; i < lo.size(); i++) os[i * 2 + 1] = lo[i];
 	for (size_t i = 0; i < hi.size(); i++) os[i * 2] = hi[i];
+	osCrc = Roms::crc(os.data(), os.size());
 	for (int i = 0; i < 0x80000; i++) {    // 12-bit samples: 8 bits + a nibble
 		wave0[i] = int16_t((a[i] << 8) | ((n[i] & 0x0f) << 4));
 		wave0[i + 0x80000] = int16_t((b[i] << 8) | (n[i] & 0xf0));
 	}
-	if (sd) {
-		std::vector<uint8_t> x;
-		if (!slurp(d + "/u38.bin", x, 0x100000, err)) return false;
-		for (int i = 0; i < 0x80000; i++) wave1[i] = int16_t(x[2 * i] | (x[2 * i + 1] << 8));
-		if (!slurp(d + "/u37.bin", x, 0x100000, err)) return false;
-		for (int i = 0; i < 0x80000; i++) wave1[i + 0x80000] = int16_t(x[2 * i] | (x[2 * i + 1] << 8));
+	if (sd) for (int i = 0; i < 0x80000; i++) {
+		const auto &x = roms.f[Roms::U38], &y = roms.f[Roms::U37];
+		wave1[i] = int16_t(x[2 * i] | (x[2 * i + 1] << 8));
+		wave1[i + 0x80000] = int16_t(y[2 * i] | (y[2 * i + 1] << 8));
 	}
 	cpuHz = sd ? 30.47618e6 / 2 : 10e6;
 	duart.cpuHz = cpuHz; duart.clockHz = sd ? 4e6 : 5e6;
 	return true;
 }
 
-void Machine::reset() {
-	cur = nullptr;
-	otis.reset(); esp.reset(); panel.reset(); duart.reset();
-	duart.setIp(1, true);    // no cartridge
-	espHalted = true; now = base = sampleEnd = panelAt = midiAt = 0;
-	cur = this;
+void Machine::cpuReset() {
+	std::fill(cpu.begin(), cpu.end(), 0);
+	enter();
 	cpuInit(); m68k_set_cpu_type(M68K_CPU_TYPE_68000);
 	m68k_set_irq(0);
 	m68k_pulse_reset();
 	leave();
+}
+void Machine::reset() {
+	otis.reset(); esp.reset(); panel.reset(); duart.reset(); midiIn.clear();
+	duart.setIp(1, true);    // no cartridge
+	espHalted = true; now = base = sampleEnd = panelAt = midiAt = 0;
+	cpuReset();
+}
+
+// ---- snapshot: "SDX1", firmware CRC, plain CPU size, body CRC, body length, body (runs of zeros packed) ----
+extern "C" unsigned sd1_cpu_plain_size(void);
+template<class A> void Machine::visit(A &a) {
+	a.raw(cpu.data(), sd1_cpu_plain_size()); a.raw(ram.data(), ram.size());
+	if (model != VFX) a.raw(seqram.data(), seqram.size());
+	a(otis.s); a(duart.s); esp.visit(a); panel.visit(a); a(analog); a(midiIn);
+	a(now); a(base); a(sampleEnd); a(panelAt); a(midiAt); a(espHalted); a(duartLine); a(outPort);
+}
+namespace {
+struct Writer { std::vector<uint8_t> v; void raw(const void *p, size_t n) { v.insert(v.end(), (const uint8_t *)p, (const uint8_t *)p + n); } template<class T> void operator()(T &t) { raw(&t, sizeof t); } };
+struct Reader { const uint8_t *p; void raw(void *d, size_t n) { memcpy(d, p, n); p += n; } template<class T> void operator()(T &t) { raw(&t, sizeof t); } };
+void put32(std::vector<uint8_t> &o, uint32_t v) { for (int i = 0; i < 4; i++) o.push_back(v >> (8 * i)); }
+uint32_t get32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
+}
+void Machine::save(std::vector<uint8_t> &out) {
+	Writer w; visit(w);
+	out.assign({ 'S', 'D', 'X', '1' });
+	put32(out, osCrc); put32(out, sd1_cpu_plain_size()); put32(out, Roms::crc(w.v.data(), w.v.size())); put32(out, w.v.size());
+	for (size_t i = 0; i < w.v.size();) {    // a zero byte is followed by the run length - 1
+		if (w.v[i]) { out.push_back(w.v[i++]); continue; }
+		size_t n = 1; while (n < 256 && i + n < w.v.size() && !w.v[i + n]) n++;
+		out.push_back(0); out.push_back(n - 1); i += n;
+	}
+}
+bool Machine::restore(const uint8_t *p, size_t n) {
+	if (n < 20 || memcmp(p, "SDX1", 4) || get32(p + 4) != osCrc || get32(p + 8) != sd1_cpu_plain_size()) return false;
+	Writer size; visit(size);
+	std::vector<uint8_t> v; v.reserve(size.v.size());
+	for (size_t i = 20; i < n && v.size() <= size.v.size(); i++) { if (p[i]) v.push_back(p[i]); else if (++i < n) v.insert(v.end(), p[i] + 1, 0); }
+	if (v.size() != size.v.size() || get32(p + 16) != v.size() || get32(p + 12) != Roms::crc(v.data(), v.size())) return false;
+	cpuReset();
+	Reader r{ v.data() }; visit(r);
+	esp.restored(); panel.restored(); otis.s.active &= 0x1f;
+	return true;
 }
 
 int64_t Machine::cycleNow() const { return running ? base + m68k_cycles_run() : now; }
@@ -97,7 +129,7 @@ void Machine::lines() {
 int Machine::intAck(int level) { return level == 3 ? duart.s.ivr : int(M68K_INT_ACK_AUTOVECTOR); }
 void Machine::duartIrq(bool on) { duartLine = on; if (cur == this) lines(); }
 void Machine::duartOut(uint8_t v) { outPort = v; espHalted = v & 0x40; }
-void Machine::duartTx(int ch, uint8_t b) { if (ch) panel.receive(b); else midiOut.push_back(b); }
+void Machine::duartTx(int ch, uint8_t b) { if (ch) panel.receive(b); }
 uint32_t Machine::pc() { return m68k_get_reg(cur == this ? nullptr : cpu.data(), M68K_REG_PC); }
 
 unsigned Machine::fetch16(uint32_t a) {
@@ -157,10 +189,10 @@ void Machine::tick(int32_t &l, int32_t &r) {
 	while (now < sampleEnd) {
 		duart.advance(now);
 		if (now >= panelAt && !panel.tx.empty() && duart.canReceive(1)) {
-			duart.receive(1, panel.tx.front()); panel.tx.pop_front(); panelAt = now + int64_t(cpuHz * 11 / 62500);
+			duart.receive(1, panel.tx.pop()); panelAt = now + int64_t(cpuHz * 11 / 62500);
 		}
 		if (now >= midiAt && !midiIn.empty() && duart.canReceive(0)) {
-			duart.receive(0, midiIn.front()); midiIn.pop_front(); midiAt = now + int64_t(cpuHz * 10 / 31250);
+			duart.receive(0, midiIn.pop()); midiAt = now + int64_t(cpuHz * 10 / 31250);
 		}
 		lines();
 		const int64_t slice = std::max<int64_t>(1, std::min(sampleEnd, duart.next()) - now);
