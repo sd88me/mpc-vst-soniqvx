@@ -28,7 +28,9 @@ If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
   A suspect: the firmware clears the 2 MB echo memory when effects change (esp.h, hostWrite 0x12).
 
 ## Next
-1. Installed on the Live III 2026-12-22 (/nvme/VST2 Plugins/sd88me - VST - VFX Beta, ROMs in vfx-roms/), MPC restarted. Not yet loaded on a track: get the user's report.
-2. VFX-style skin, Sounds mode tile, presets in the MPC's PRESET menu, favourites with the naming keyboard.
+1. On the Live III since 2026-12-22, plays; the user confirmed the panel shows after the skin fix (tests/skin_check.py guards the two forms MPC rejects).
+2. Editor skin like Jade / JV-880 in the VFX style: mock-ups in docs/skin-preview (tools/mock_editor.py), waiting for the user's OK on the look. How to read and write parameters: docs/EDITING.md.
+   Plan: one set of parameters for the selected voice (Q-Links are fixed per tab), written by parameter change messages, read back from the program in RAM. Drawn pick-lists, Envelope widgets.
+   Then the Sounds mode tile, MPC PRESET menu and favourites with the naming keyboard.
 3. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).
 Local git only, no remote. Not installed on the Force.
