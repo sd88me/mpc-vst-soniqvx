@@ -20,6 +20,7 @@ public:
 	std::vector<int16_t> wave0, wave1;
 	uint16_t analog[8] = { 0x7fc0, 0x0000, 0xffc0, 0xccc0, 0xffc0, 0xffc0, 0x7fc0, 0x5540 };
 	Fifo<4096> midiIn;
+	std::vector<uint8_t> *midiOut = nullptr;    // tests: where the VFX's own MIDI output goes
 	int64_t now = 0, base = 0;                // CPU cycles
 	double cpuHz = 10e6;
 

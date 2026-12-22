@@ -12,4 +12,4 @@ esac
 I="-I$M -Ibuild/gen -Isrc/engine -DMUSASHI_CNF=\"m68kconf_sd1.h\""
 for s in $M/m68kcpu.c build/gen/m68kops.c $M/softfloat/softfloat.c src/engine/m68kstate.c; do $CC $F -w $I -c $s -o $b/$(basename $s .c).o; done
 O="$b/m68kcpu.o $b/m68kops.o $b/softfloat.o $b/m68kstate.o"
-for t in boot multi snapshot; do $CXX $F -std=c++17 -Wall -Wextra $I src/engine/machine.cpp tests/$t.cpp $O -o $b/$t -lm -pthread & done; wait
+for t in boot multi snapshot probe sweep; do $CXX $F -std=c++17 -Wall -Wextra $I src/engine/machine.cpp tests/$t.cpp $O -o $b/$t -lm -pthread & done; wait

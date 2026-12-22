@@ -129,7 +129,7 @@ void Machine::lines() {
 int Machine::intAck(int level) { return level == 3 ? duart.s.ivr : int(M68K_INT_ACK_AUTOVECTOR); }
 void Machine::duartIrq(bool on) { duartLine = on; if (cur == this) lines(); }
 void Machine::duartOut(uint8_t v) { outPort = v; espHalted = v & 0x40; }
-void Machine::duartTx(int ch, uint8_t b) { if (ch) panel.receive(b); }
+void Machine::duartTx(int ch, uint8_t b) { if (ch) panel.receive(b); else if (midiOut) midiOut->push_back(b); }
 uint32_t Machine::pc() { return m68k_get_reg(cur == this ? nullptr : cpu.data(), M68K_REG_PC); }
 
 unsigned Machine::fetch16(uint32_t a) {
