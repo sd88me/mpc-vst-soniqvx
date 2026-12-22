@@ -182,6 +182,19 @@ class Edit:
             hit = [art("hit_%dx%d_%d.png" % (cw, ch, on), cw, ch, lambda im, d: d.rounded_rectangle([3 * S, 3 * S, (cw - 3) * S, (ch - 3) * S], 3 * S, fill=CLEAR, outline=VFD if on else CLEAR, width=2 * S)) for on in (0, 1)]
             for i in range(len(opt)): s.button(par, hit[1], hit[0], x + 10 + i // rows * cw, y + 48 + i % rows * ch, cw, ch, i, len(opt), ind)
             s.key("open", "X", x + w - 62, y + 6, 52, 38, 0, len(E.LISTS) + 1, ind=ind)
+    def keyboard(s):
+        """names a favourite: the whole page, shown while kb_open is on"""
+        ind = [indexed(1, "kb_open", 2)]
+        def panel(im, d):
+            d.rectangle([0, 0, W * S, H * S], fill=(30, 32, 36, 255)); d.rounded_rectangle([420 * S, 22 * S, 860 * S, 92 * S], 4 * S, fill=GLASS, outline=(14, 15, 17), width=3 * S); d.text((400 * S, 57 * S), "FAVOURITE NAME", font=font(20), fill=VFD, anchor="rm")
+        s.kids.append(entry("keyboard", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art("keyboard.png", W, H, panel)}, B(0, 0, W, H), ind=ind))
+        blank = art("blank_page.png", W, H, lambda im, d: d.rectangle([0, 0, W * S, H * S], fill=CLEAR)); s.button("kb_open", blank, blank, 0, 0, W, H, 1, 2, ind)    # a tap between the keys stays here
+        for i in range(11): s.kids.append(entry("name %d" % i, "Image", {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": "vfd.png", "numFrames": 128, "handleName": "Data"}, B(475 + i * CW, 34, CW, CH), E.KBNAME + i, ind=ind))
+        k = lambda n: "key_%d" % E.KEYCAPS.index(n)
+        for r, row in enumerate(("1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM")):
+            for i, c in enumerate(row): s.key(k(c), c, 64 + r * 30 + i * 106, 112 + r * 92, 98, 84, px=26, ind=ind)
+        s.key(k("DELETE"), "DELETE", 1124, 112, 120, 84, ind=ind); s.key(k("SPACE"), "SPACE", 896, 388, 348, 84, ind=ind)
+        s.key("kb_open", "CANCEL", 64, 500, 260, 96, 0, 2, px=20, ind=ind); s.key(k("SAVE"), "SAVE", 984, 500, 260, 96, px=20, ind=ind)
     def tab(s, i, sub=0):
         save(s.im, s.name + ".png"); t = s.taps
         for a in range(len(t)):
@@ -189,7 +202,7 @@ class Edit:
                 (x, y, w, h, i1), (u, v, q, r_, i2) = t[a], t[b]
                 assert i1 != i2 or x >= u + q or u >= x + w or y >= v + r_ or v >= y + h, ("overlap", s.name, t[a], t[b])
         for x, y, w, h, _ in t: assert x >= 0 and y >= 0 and x + w <= W and y + h <= H, ("off the page", s.name, x, y, w, h)
-        s.popups(); return {"version": 1, "tabName": s.title, "fnKeyIndex": i, "fnKeySubIndex": sub, "componentDefinition": comp(s.kids, bg="ff26282c"), "qlinkBoundsData": s.groups}
+        s.popups(); s.name == "e_play" and s.keyboard(); return {"version": 1, "tabName": s.title, "fnKeyIndex": i, "fnKeySubIndex": sub, "componentDefinition": comp(s.kids, bg="ff26282c"), "qlinkBoundsData": s.groups}
 
 def editor():
     KN = [(0, 104), (0, 208), (0, 312)]
@@ -200,7 +213,9 @@ def editor():
     p.box("BANK", 836, 102, 424, 226); p.keys("bank", [str(i) for i in range(10)], 852, 120, 73, 58, 5, 7, 8, px=18); p.key("prev", "PREVIOUS", 852, 260, 192, 56); p.key("next", "NEXT", 1052, 260, 192, 56)
     p.box("PERFORMANCE", 20, 354, 616, 140, ["volume", "timbre", "release", "gtime"])
     for i, (a, b) in enumerate((("volume", "VOLUME"), ("timbre", "TIMBRE"), ("release", "RELEASE"), ("gtime", "GLIDE TIME"))): p.knob(a, b, 98 + i * 153, 424)
-    p.box("PATCH SELECT", 652, 354, 608, 140); p.keys("patch", ["0 0", "0 *", "* 0", "* *"], 668, 384, 138, 84, 4, 8, 8, px=20)
+    p.box("PATCH SELECT", 652, 354, 296, 140); p.keys("patch", ["0 0", "0 *", "* 0", "* *"], 666, 384, 62, 84, 4, 6, 8, px=20)
+    p.box("FAVOURITE", 964, 354, 296, 140); p.well(978, 376, 268); v = value_label(B(982, 376, 260, 38)); v["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P("favnow")}]; p.add(v)
+    p.key("fav_add", "+FAV", 978, 424, 130, 58); p.key("fav_del", "-FAV", 1116, 424, 130, 58)
     p.box("PROGRAM", 20, 518, 1240, 98)
     for i, (a, b) in enumerate((("bend", "BEND RANGE"), ("dmult", "DELAY MULT"), ("ptsw", "PITCH TABLE"), ("fxtype", "EFFECT"))): p.field(a, b, 40 + i * 246 + (246 if i else 0), 558, 216)
     p.caption("RESTRIKE", 394, 547); p.well(286, 558, 216); p.add(entry("restrike", "number", {"version": 1, "handleName": "Data"}, B(286, 558, 216, 38), E.P("restrike"), "Yes"), (286, 558, 216, 38))
@@ -262,7 +277,7 @@ def main():
     knobs.append({"key": "number", "value": comp([entry("focus", "Focus", dict(ring, backgroundColour="14ffffff"), B(0, 0, 216, 38), when="WhenFocussed"), value_label(B(4, 0, 208, 38)),
         entry("field", "Knob", {"version": 4, "knobType": "ValueSlider", "textStyle": {"version": 1, "font": {"version": 1, "name": "Roboto", "style": "Regular", "height": 20.0}, "colour": "00000000", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "dragOrientation": "Horizontal", "handleName": "Data"}, B(0, 0, 216, 38))], [act("Mouse Down", "Q-Link")])})
     pages = editor(); tabs = [pg.tab(i) for i, pg in enumerate(pages)] + [p.tab(6), e.tab(6, 1)]
-    strings = [{"key": "Parameter %d" % E.P(q[0]), "value": q[8]} for q in E.VOICE + E.GLOBAL if isinstance(q[8], list)] + [{"key": "Parameter %d" % E.P(k), "value": v} for k, v in (("voice", list("123456")), ("vstat", E.ONOFF), ("patch", ["0 0", "0 *", "* 0", "* *"]), ("open", [str(i) for i in range(len(E.LISTS) + 1)]), ("fxcount", [str(i) for i in range(E.SLOTS + 1)]))]
+    strings = [{"key": "Parameter %d" % E.P(q[0]), "value": q[8]} for q in E.VOICE + E.GLOBAL if isinstance(q[8], list)] + [{"key": "Parameter %d" % E.P(k), "value": v} for k, v in (("voice", list("123456")), ("vstat", E.ONOFF), ("kb_open", E.ONOFF), ("patch", ["0 0", "0 *", "* 0", "* *"]), ("open", [str(i) for i in range(len(E.LISTS) + 1)]), ("fxcount", [str(i) for i in range(E.SLOTS + 1)]))]
     tui = {"pageData": {"version": 1, "componentDefinitions": {"version": 2, "importFiles": [], "localComponentDefinitions": [{"key": "knob overlay", "value": comp([overlay], ignore=True)}, {"key": "slider", "value": slider}] + knobs},
                         "replacementStrings": strings, "info": {"version": 1, "type": "CompleteDescription"}, "tabs": tabs}}
     txt = json.dumps(tui, indent=1); assert txt.count('"version ": 1') == 1    # the MPC wants "version" twice here (2, then 1), or the whole page stays black

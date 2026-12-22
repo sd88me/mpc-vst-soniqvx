@@ -9,7 +9,8 @@ def pic(n):
     return pics[n]
 def font(px): return ImageFont.truetype(ROOT + "/tools/fonts/TitilliumWeb-SemiBold.ttf", int(px))
 t = json.load(open(ROOT + "/skins/TUI.json"))["pageData"]; parts = {c["key"]: c["value"] for c in t["componentDefinitions"]["localComponentDefinitions"]}
-if len(sys.argv) > 1: V[E.P("open")] = ((E.LISTS.index(sys.argv[1]) + 1) / len(E.LISTS), "")
+if sys.argv[1:] == ["kb_open"]: V[E.P("kb_open")] = (1, "")
+elif len(sys.argv) > 1: V[E.P("open")] = ((E.LISTS.index(sys.argv[1]) + 1) / len(E.LISTS), "")
 def seen(k, par):
     if k["bounds"]["whenVisible"] == "WhenFocussed": return False
     for h in k["bounds"].get("additionalInvalidatingHandles", []):

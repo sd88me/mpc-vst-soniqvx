@@ -27,18 +27,24 @@ If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
 - Passed on x86 and on the Force (from /tmp, outside MPC). Force: average 0.94 ms of a 2.90 ms block, worst 3.53, 36 blocks over 2 ms, at normal priority with MPC running: watch for clicks.
   A suspect: the firmware clears the 2 MB echo memory when effects change (esp.h, hostWrite 0x12).
 
+## Editor
+tools/params.py = every parameter once (append only); tools/make_skin.py = the pages; tools/preview.py [list | kb_open] draws them with values from `edit_test <so> dump <sound> <voice>`; tools/make_tile.py = browser_images (needs ~/sd88me-tiles).
+Edits live in the project; WRITE on the PANEL tab stores a sound among the 60 of that project. Voice settings are not automatable (they follow the selected voice).
+
+## Favourites (src/favourites.h)
+64 sounds of 530 bytes in vfx-roms/vfx-favourites.dat (VFX_FAVS in tests), shared by all instances. They are the VST programs 1..64; program 0 = "Current Sound". A pick is sent as the VFX's own program dump, then EXIT.
++FAV under the name of the favourite in use replaces it; the first letter typed replaces the name offered. -FAV removes the one in use. The program MPC re-picks within 2 s of a project load is ignored: the project's sound wins.
+
 ## Tests
 `./build-plugin.sh test && tests/run.sh` runs edit_test, plugin_test, host_sim and skin_check together. host_sim warns about silence: it does not wait for the boot.
 After touching the engine also run `./build.sh x86` and multi, snapshot, esp_test, resample_test.
 
 ## Next
 1. On the Live III since 2026-12-22, plays; the user confirmed the panel shows after the skin fix (tests/skin_check.py guards the two forms MPC rejects).
-2. Editor (0.2.0) on the Live III since 2026-12-22 (old 0.1.0 in /nvme/plugin-backups: tar + folder), user: "so far so good" (no item-by-item results yet): six editor tabs + PANEL (two sub-tabs). tools/params.py = every setting once; tools/make_skin.py = the pages;
-   tools/preview.py draws them with real values (tests/edit_test <so> dump <sound> <voice>); docs/EDITING.md = how the VFX takes edits, with its quirks.
-   Edits of a sound live in the project; WRITE on the PANEL tab stores them in one of the 60 sounds of that project. Voice settings are not automatable (they follow the selected voice).
-   validate.py: the "cuts through" warnings are the pop-up lists lying over the page.
-   Still to confirm on the device: envelope dragging, pop-up lists, RangedEnabling knobs (WAVE, EFFECTS), CPU. Which patch is "0 *" and which "* 0" is assumed. version.xml uiversion must stay 0.1.0.0.
-   Then the Sounds mode tile, MPC PRESET menu and favourites with the naming keyboard.
+2. On the Live III: 0.2.0, the editor (user: "so far so good"; 0.1.0 is in /nvme/plugin-backups). Built and tested offline only: **0.3.0** = favourites, PRESET menu, naming keyboard, Sounds tile.
+   The Live III was off on 2026-12-22 evening. Install (ask first): copy the build folder beside the old one, keep vfx-roms/ (ROMs and vfx-favourites.dat), swap with MPC stopped.
+   To check there: envelope dragging, pop-up lists, RangedEnabling knobs (WAVE, EFFECTS), CPU with chords, project reopen; for 0.3.0: keyboard taps, PRESET menu listing and following (the plugin sets the current program itself when a sound is chosen, new for our ports), Sounds tile.
+   version.xml uiversion must stay 0.1.0.0. validate.py: the "cuts through" warnings are the pop-up lists and the keyboard lying over the page.
 3. Tester pack: `python3 tools/package_tester.py` -> dist/VFX-Beta-0.2.0-tester.zip (git-ignored, no ROMs, INSTALL.txt + LICENCES.txt). Given to the user 2026-12-22.
    ROMs are never put in a shared pack (the user asked; declined). Offered instead: a ROM checker script for testers, not built.
 4. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).

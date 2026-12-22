@@ -2,12 +2,14 @@
 // The VFX as an MPC instrument (Akai MPC Plugin SDK). Parameter order is frozen: append only (tools/make_skin.py uses the same numbers).
 //   0 data entry slider, 1 volume, 2..65 panel buttons 0..63, 66..145 display cells (row by row), 146..161 lamps 0..15
 //   162.. the editor: settings of the selected voice, of the sound, ten effect knobs, then selectors and lettering (src/edit_params.h, from tools/params.py)
+//   404.. favourites (the MPC's PRESET menu: program 0 is the current sound, 1..64 the favourites) and the keyboard that names them
 // An edit goes to the firmware as its own "parameter change" message and is read back from the sound in RAM, so the knobs always show the truth.
 // The panel is the real one: buttons go to the firmware, the firmware draws the display and lights the lamps.
 // Threads: the MPC's audio thread runs the machine; a worker loads the ROMs, boots, and tells the MPC what the display shows.
 #include "mpc_plugin.h"
 #include "engine/engine.h"
 #include "edit_params.h"
+#include "favourites.h"
 #include <chrono>
 #include <dlfcn.h>
 #include <memory>
@@ -31,7 +33,7 @@ constexpr float kValueDefault = 819.f / 1023;    // where the engine's slider st
 
 mpc::PluginInfo makeInfo() {
 	mpc::PluginInfo i; i.name = VFX_NAME; i.vendor = "sd88me"; static_assert(sizeof VFX_UID == 5, "four characters");
-	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 20; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
+	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 30; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
 	return i;
 }
 // <plugin folder>/VST/x.so -> <plugin folder>/vfx-roms
@@ -43,6 +45,11 @@ std::string romDir() {
 	if (p.substr(s == std::string::npos ? 0 : s + 1) == "VST") p = s == std::string::npos ? "." : p.substr(0, s);
 	return p + "/" + ROM_DIR;
 }
+std::string favFile() { const char *e = getenv("VFX_FAVS"); return e ? e : romDir() + "/vfx-favourites.dat"; }    // beside the ROMs: kept when the plugin is updated
+enum { K_ADD, K_DEL, K_KEYS };                   // taps: +FAV, -FAV, then the keyboard
+enum { FAV_FULL = FAVS + 1, FAV_ERROR };          // what "favnow" shows besides a favourite
+constexpr int EXIT = 50;                         // the button under *EXIT* on the page a received sound opens
+static_assert(FAVS == Favourites::SLOTS && sizeof KEYCAPS - 1 + 3 == NKEYS, "tools/params.py");
 thread_local bool t_telling = false;    // the MPC echoing back what the worker just told it
 }
 
@@ -72,6 +79,14 @@ public:
 		{ std::vector<std::string> n; for (int i = 0; i <= LISTS; i++) n.push_back(std::to_string(i)); add(mpc::choiceParam("open", "List", n), false); }
 		{ std::vector<std::string> n; for (int i = 0; i <= FXK; i++) n.push_back(std::to_string(i)); add(mpc::choiceParam("fxcount", "Effect Knobs", n), false); }
 		for (int i = 0; i < NTEXT; i++) { snprintf(id, sizeof id, "t%d", i); snprintf(name, sizeof name, "Text %d", i + 1); add(mpc::intParam(id, name, 0, 127, 0), false); }
+		add(mpc::boolParam("fav_add", "Add Favourite", false), false); add(mpc::boolParam("fav_del", "Delete Favourite", false), false);
+		add(mpc::intParam("favnow", "Favourite", 0, FAV_ERROR, 0), false); add(mpc::choiceParam("kb_open", "Keyboard", { "OFF", "ON" }), false);
+		for (int i = 0; i < 11; i++) { snprintf(id, sizeof id, "n%d", i); snprintf(name, sizeof name, "Name %d", i + 1); add(mpc::intParam(id, name, 0, 127, 0), false); }
+		for (int i = 0; i < NKEYS; i++) { snprintf(id, sizeof id, "key%d", i); snprintf(name, sizeof name, "Key %d", i + 1); add(mpc::boolParam(id, name, false), false); }
+		favs_.open(favFile()); addProgram("Current Sound", {}); for (int i = 0; i < FAVS; i++) { addProgram("--", {}); programs_.back().name.reserve(32); }
+		namePrograms();
+		for (auto &k : keys_) k = -1;
+		for (auto &k : keyAt_) k = 0;
 		for (auto &w : want_) w = -1;
 		for (auto &v : val_) v = 0;
 		for (auto &t : touched_) t = 0;
@@ -91,6 +106,7 @@ public:
 
 	void parameterChanged(int i, float v) override {
 		if (i == P_VALUE || i == P_VOLUME) { slider_[i] = int(v / 100 * 1023 + .5f) << 6; return; }
+		if (i >= P_FAV) { if (!t_telling) tapped(i, v >= .5f); return; }
 		if (i < P_BUTTON || (i >= P_CELL && i < P_EDIT) || i >= P_TEXT || t_telling) return;
 		if (i >= P_EDIT) { edited(i, v); return; }
 		const int b = i - P_BUTTON; const bool on = v >= .5f;
@@ -100,6 +116,10 @@ public:
 	bool formatValue(int i, float v, std::string &out) override { 
 		if (i < P_BUTTON) return false;
 		if (i >= P_UI && i < P_TEXT) return false;
+		if (i == P_FAV + 2) {
+			const int n = int(std::lround(v)); out = n == FAV_FULL ? "ALL 64 IN USE" : n == FAV_ERROR ? "CAN'T SAVE" : n ? std::to_string(n) + "  " + favs_.name(n - 1) : "NONE"; return true;
+		}
+		if (i == P_FAV + 3) return false;
 		if (i < P_EDIT || i >= P_TEXT) { out.clear(); return true; }
 		const int k = i - P_EDIT; const Edit *e = def(k, fxType_);
 		if (!e) { out.clear(); return true; }
@@ -113,6 +133,7 @@ public:
 	}
 	void loadExtraState(const uint8_t *p, size_t n) override {
 		std::lock_guard<std::mutex> g(mu_);
+		pick_ = 0; ignoreUntil_ = now() + 2; kbOpen_ = false;    // the MPC picks the saved preset again after a project load: the project's sound wins
 		if (!engine_) { pending_.assign(p, p + n); return; }
 		if (engine_->m.restore(p, n)) { engine_->clearTail(); held_.clear(); publish(engine_->m.panel); readBack(engine_->m, true); }
 		forget();    // the settings that came with the project are in the state already; a damaged one must not half apply
@@ -206,7 +227,7 @@ private:
 		else if (u == U_PATCH) { if (patch_.exchange(x) != x) cc_[0] = x * 32 + 16; }
 		else if (u == U_TIMBRE || u == U_RELEASE) { const int c = u == U_RELEASE; if (level_[c].exchange(x) != x) cc_[1 + c] = x; }
 	}
-	void forget() { for (auto &w : want_) w = -1; for (auto &c : cc_) c = -1; select_ = -1; step_ = 0; }
+	void forget() { load_ = 0; fav_ = 0; for (auto &w : want_) w = -1; for (auto &c : cc_) c = -1; select_ = -1; step_ = 0; }
 
 	// the current sound, one byte in two; false while the firmware is starting
 	static bool sound(Machine &m, uint32_t &p) {
@@ -238,6 +259,7 @@ private:
 		clock_ += frames; const auto ms = [this](double t) { return int64_t(t * rate_ / 1000); };
 		m.ram[R_SYSEX] = 1;
 		uint32_t p; if (!sound(m, p)) return;
+		if (load_ && loading(m, p)) return;
 		if (clock_ >= quiet_ && m.midiIn.empty()) {
 			const int st = step_.exchange(0); int s = select_.exchange(-1);
 			if (st) s = (std::max(lastNumber_, 0) + st % 60 + 60) % 60;
@@ -286,14 +308,17 @@ private:
 		int number = m.ram[R_NUMBER];    // 255 once the sound is edited: keep the number, or find it by name in a project just opened
 		if (number >= 60) { number = lastNumber_; if (now || number < 0) { number = 0; for (int n = 59; n > 0; n--) { bool same = true; for (int i = 498; i < 509 && same; i++) same = m.ram[0x3c8 + 1060 * (n % 30) + n / 30 + 2 * i] == m.rd8(p + 2 * i); if (same) number = n; } } }
 		if (number != lastNumber_) { lastNumber_ = number; bank_ = number / 6; perf_ = m.rd8(p + 2 * 517) & 127; }
-		number_ = number;
+		if (fav_ && p != favAt_) { if (p == EDITED) favAt_ = p; else fav_ = 0; }    // edited it stays the favourite; another sound was chosen
+		bool own = fav_ > 0;    // not one of the sixty
+		if (!own && p == EDITED) for (int i = 498; i < 509 && !own; i++) own = m.ram[0x3c8 + 1060 * (number % 30) + number / 30 + 2 * i] != m.rd8(p + 2 * i);
+		number_ = own ? -100 : number;
 		// lettering: "INT0 TRANS-TINE", "V2 EL-PIANO", the wave, six sound names
 		const int wave = mpc::clamp(int(m.rd8(p + 2 * (voice * 83 + 74))), 0, 108); const char *const *waves = OPTIONS[EDITS[E_WAVE].options];
 		char t[NTEXT + 1]; memset(t, ' ', sizeof t); char head[24];
-		snprintf(head, sizeof head, "INT%d ", number / 6); memcpy(t, head, 5); for (int i = 0; i < 11; i++) t[5 + i] = m.rd8(p + 2 * (498 + i));
+		snprintf(head, sizeof head, own ? fav_ ? "FAV  " : "EDIT " : "INT%d ", number / 6); memcpy(t, head, 5); for (int i = 0; i < 11; i++) t[5 + i] = fav_ ? favName_[i] : m.rd8(p + 2 * (498 + i));
 		t[16] = 'V'; t[17] = '1' + voice; for (int i = 0; i < 9 && waves[wave][i]; i++) t[19 + i] = t[28 + i] = waves[wave][i];
-		for (int s = 0; s < 6; s++) { const int n = bank_ * 6 + s; const uint32_t q = 0x3c8 + 1060 * (n % 30) + n / 30; for (int i = 0; i < 11; i++) t[37 + s * 11 + i] = n == number ? t[5 + i] : m.ram[q + 2 * (498 + i)]; }
-		for (int i = 0; i < NTEXT; i++) { const int c = uint8_t(t[i]) - 32; txt_[i] = (c >= 0 && c < 64 ? c : 0) | ((i >= 16 && i < 28 && c > 0) || (i >= 37 && (i - 37) / 11 == number - bank_ * 6) ? 64 : 0); }
+		for (int s = 0; s < 6; s++) { const int n = bank_ * 6 + s; const uint32_t q = 0x3c8 + 1060 * (n % 30) + n / 30; for (int i = 0; i < 11; i++) t[37 + s * 11 + i] = n == number && !own ? t[5 + i] : m.ram[q + 2 * (498 + i)]; }
+		for (int i = 0; i < NTEXT; i++) { const int c = uint8_t(t[i]) - 32; txt_[i] = (c >= 0 && c < 64 ? c : 0) | ((i >= 16 && i < 28 && c > 0) || (i >= 37 && !own && (i - 37) / 11 == number - bank_ * 6) ? 64 : 0); }
 	}
 	void tellEdits(double t) {    // worker
 		const auto put = [&](int i, float v) { if (t - touched_[i - P_EDIT] > .3 && std::fabs(get(i) - v) > .0005f) tell(i, v); };
@@ -311,6 +336,89 @@ private:
 		if (again_) { again_ = false; requestDisplayUpdate(); }    // the same knob now means something else
 	}
 	int shownFx_ = -1; bool again_ = false;
+
+	// ---- favourites -------------------------------------------------------------------------------------------------------
+	Favourites &favs_ = Favourites::shared(); int seenFavs_ = -1, shownFav_ = 0, lastProgram_ = 0; double flashUntil_ = 0; int flash_ = 0;
+	std::atomic<int> keys_[TAPS], pick_{ 0 }, fav_{ 0 }; std::atomic<unsigned> keyW_{ 0 }; unsigned keyR_ = 0; std::atomic<double> keyAt_[K_KEYS + NKEYS], ignoreUntil_{ 0 };
+	std::atomic<bool> kbOpen_{ false }; bool add_ = false, fresh_ = false; std::string typed_; uint8_t taken_[Favourites::SIZE] = {};
+	uint8_t loadData_[Favourites::SIZE] = {}; char favName_[11] = {}; std::atomic<int> load_{ 0 }; int loadFav_ = 0, loadTries_ = 0; int64_t loadAt_ = 0, loadEnd_ = 0; uint32_t favAt_ = 0;    // with mu_
+
+	static int keyParam(int k) { return k < K_KEYS ? P_FAV + k : P_KEYS + k - K_KEYS; }
+	void tapped(int i, bool on) {    // any thread
+		if (i == P_FAV + 3) { if (!on) kbOpen_ = false; return; }    // CANCEL
+		const int k = i >= P_KEYS ? i - P_KEYS + K_KEYS : i - P_FAV; if (!on || k < 0 || (k >= K_KEYS && i < P_KEYS)) return;
+		const double t = now(); if (t - keyAt_[k] < .15) return;    // the MPC can report one tap twice
+		keyAt_[k] = t; keys_[keyW_.fetch_add(1) % TAPS] = k;
+	}
+	void namePrograms() { seenFavs_ = favs_.generation; for (int i = 0; i < FAVS; i++) { const std::string n = favs_.name(i); programs_[i + 1].name = std::to_string(i + 1) + " " + (n.empty() ? "--" : n); } }
+
+	// audio thread: a favourite goes in as the VFX's own program dump. It lands in the edit buffer (the sixty sounds stay as they are) and opens the WRITE page, so EXIT follows.
+	bool loading(Machine &m, uint32_t p) {
+		const auto ms = [this](double t) { return int64_t(t * rate_ / 1000); };
+		if (clock_ < loadAt_) return true;
+		const bool page = strstr(m.panel.text[1], "*EXIT*");
+		if (load_ == 1) {
+			if (!m.midiIn.empty() || clock_ < quiet_) return true;
+			for (auto &w : want_) w = -1;
+			for (int b : { 0xf0, 0x0f, 5, 0, 0, 2 }) m.midi(b);
+			for (uint8_t b : loadData_) { m.midi(b >> 4); m.midi(b & 15); }
+			m.midi(0xf7); load_ = 2; loadAt_ = clock_ + ms(350); loadEnd_ = clock_ + ms(2500); return true;
+		}
+		if (load_ == 2) {
+			bool same = page && p == EDITED; for (int i = 0; i < Favourites::SIZE && same; i++) same = m.rd8(p + 2 * i) == loadData_[i];
+			if (same) { fav_ = loadFav_; favAt_ = p; memcpy(favName_, loadData_ + Favourites::NAME, 11); perf_ = loadData_[517] & 127; load_ = 3; loadTries_ = 0; }
+			else { if (clock_ > loadEnd_) load_ = ++loadTries_ < 3 ? 1 : 0; return true; }    // deaf while an effect loads: again
+		}
+		if (!page || ++loadTries_ > 6) { load_ = 0; return false; }
+		taps_[tapW_.fetch_add(1) % TAPS] = EXIT; loadAt_ = clock_ + ms(300); return true;
+	}
+	void pickFavourite(int n) {    // worker
+		shownFav_ = -1; uint8_t d[Favourites::SIZE]; if (!favs_.get(n - 1, d)) return;    // -1: afterwards the menu shows what is really there, also for an empty line
+		std::lock_guard<std::mutex> g(mu_); memcpy(loadData_, d, sizeof d); loadFav_ = n; loadTries_ = 0; loadAt_ = 0; load_ = 1; select_ = -1; step_ = 0;
+	}
+	bool takeSound() {    // worker: the sound as it is now, once every edit has arrived
+		for (auto &w : want_) if (w >= 0) return false;
+		std::lock_guard<std::mutex> g(mu_); uint32_t p; if (load_ || !engine_ || !sound(engine_->m, p)) return false;
+		for (int i = 0; i < Favourites::SIZE; i++) taken_[i] = engine_->m.rd8(p + 2 * i);
+		typed_ = Favourites::trimmed(fav_ ? (const uint8_t *)favName_ : taken_ + Favourites::NAME); return true;
+	}
+	void flash(int what, double t) { flash_ = what; flashUntil_ = t + 2; }
+	void save(double t) {
+		kbOpen_ = false; while (!typed_.empty() && typed_.back() == ' ') typed_.pop_back();
+		if (typed_.empty()) typed_ = "FAVOURITE";
+		const int cur = fav_, slot = cur && favs_.name(cur - 1) == typed_ ? cur - 1 : favs_.free();    // the favourite in use under its own name: replaced
+		if (slot < 0) { flash(FAV_FULL, t); return; }
+		for (int i = 0; i < 11; i++) taken_[Favourites::NAME + i] = i < int(typed_.size()) ? typed_[i] : ' ';
+		if (!favs_.put(slot, taken_)) { flash(FAV_ERROR, t); return; }
+		std::lock_guard<std::mutex> g(mu_); uint32_t p; if (!engine_ || !sound(engine_->m, p)) return;
+		memcpy(favName_, taken_ + Favourites::NAME, 11); favAt_ = p; fav_ = slot + 1;
+	}
+	void key(int k, double t) {
+		if (k == K_ADD) { if (favs_.free() < 0 && !fav_) flash(FAV_FULL, t); else add_ = true; return; }
+		if (k == K_DEL) { const int n = fav_; if (!n) return; if (favs_.put(n - 1, nullptr)) fav_ = 0; else flash(FAV_ERROR, t); return; }
+		if (!kbOpen_) return;
+		k -= K_KEYS; const int chars = sizeof KEYCAPS - 1;
+		if (k == chars + 2) { save(t); return; }
+		if (k == chars + 1) { if (!typed_.empty()) typed_.pop_back(); fresh_ = false; return; }
+		if (fresh_) { typed_.clear(); fresh_ = false; }    // the first letter replaces the name offered
+		if (typed_.size() < 11) typed_ += k < chars ? KEYCAPS[k] : ' ';
+	}
+	void watchProgram(double t) {    // worker, also while starting: a preset chosen together with a new track waits for the synth
+		const int n = currentProgram(); if (n == lastProgram_) return;
+		lastProgram_ = n; if (n > 0 && t >= ignoreUntil_) pick_ = n;
+	}
+	void tellFavourites(double t) {
+		if (const int n = pick_.exchange(0)) pickFavourite(n);
+		for (int k; (k = keys_[keyR_ % TAPS].exchange(-1)) >= 0; keyR_++) key(k, t);
+		if (add_ && takeSound()) { add_ = false; fresh_ = true; kbOpen_ = true; }
+		const int f = fav_;
+		if (f != shownFav_ && !load_) { shownFav_ = f; currentProgram_ = lastProgram_ = f; again_ = true; }    // the PRESET menu follows
+		if (favs_.generation != seenFavs_) { namePrograms(); again_ = true; }
+		const int shown = t < flashUntil_ ? flash_ : f; if (getInt(P_FAV + 2) != shown) tell(P_FAV + 2, shown);
+		for (int i = 0; i < 11; i++) { const int c = i < int(typed_.size()) ? typed_[i] - 32 : 0, w = c >= 0 && c < 64 ? c | (fresh_ ? c ? 64 : 0 : i == int(typed_.size()) ? 64 : 0) : 0; if (getInt(P_KBNAME + i) != w) tell(P_KBNAME + i, w); }
+		if (getInt(P_FAV + 3) != int(kbOpen_)) tell(P_FAV + 3, kbOpen_);
+		for (int k = 0; k < K_KEYS + NKEYS; k++) if (getBool(keyParam(k)) && t - keyAt_[k] > .1) tell(keyParam(k), 0);
+	}
 
 	// one tap at a time: 70 ms down, 40 ms up
 	void buttons(Machine &m, int n) {
@@ -375,7 +483,7 @@ private:
 			}
 			for (int i = 0; i < 16; i++) { const int l = lamp_[i]; const bool on = l == 2 || (l == 3 && lit); if (getBool(P_LAMP + i) != on) tell(P_LAMP + i, on); }
 			for (int i = 0; i < 64; i++) if (btn_[i]) { if (up[i] == 0) up[i] = t + .15; else if (t >= up[i]) { up[i] = 0; btn_[i] = false; tell(P_BUTTON + i, 0); } } else up[i] = 0;
-			if (ready) tellEdits(t);
+			watchProgram(t); if (ready) { tellFavourites(t); tellEdits(t); }
 			nap(25);
 		}
 	}

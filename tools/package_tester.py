@@ -34,7 +34,8 @@ INSTALL
 5. Restart the MPC, then add "VFX Beta" to a plugin track. It takes a few
    seconds to start, like the real one.
 
-UPDATING: replace the plugin folder, but keep your "vfx-roms" folder.
+UPDATING: replace the plugin folder, but keep your "vfx-roms" folder: it holds
+your ROMs and your favourites.
 REMOVING: delete the plugin folder and restart.
 
 GOOD TO KNOW
@@ -43,8 +44,8 @@ GOOD TO KNOW
 - Tap PANEL again for its second page.
 - Voice settings follow the selected voice, so they can't be automated.
 - Effects take up to a second to load.
-- PATCH SELECT "0 *" and "* 0" may be swapped.
-- No favourites or MPC presets yet.
+- +FAV on the PLAY tab names and saves a sound; it then appears in the MPC's
+  PRESET menu, in every project (64 at most). -FAV deletes the one in use.
 
 PLEASE REPORT
 - Your MPC model and OS version.

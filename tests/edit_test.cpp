@@ -1,4 +1,4 @@
-// The editor through the built .so. usage: VFX_ROMS=<dir> edit_test <vfx.so> voices|effects|sounds
+// The editor through the built .so. usage: VFX_ROMS=<dir> edit_test <vfx.so> voices|effects|sounds|favourites|full
 #include "mpc_vst2_abi.h"
 #include "../src/edit_params.h"
 #include <atomic>
@@ -11,6 +11,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <unistd.h>
 static std::atomic<int> told{ 0 };
 static VstIntPtr host(AEffect *e, VstInt32 op, VstInt32 i, VstIntPtr, void *, float v) { if (op == audioMasterVersion) return 2400; if (op == audioMasterAutomate) { told++; e->setParameter(e, i, v); } return 0; }
 using Entry = AEffect *(*)(audioMasterCallback);
@@ -54,7 +55,8 @@ static bool skip(const char *id, int cls) {    // settings that belong to anothe
 	return false;
 }
 int main(int, char **v) {
-	void *h = dlopen(v[1], RTLD_NOW); if (!h) { puts(dlerror()); return 1; } entry = (Entry)dlsym(h, "VSTPluginMain"); const std::string what = v[2];
+	const std::string favs = std::string("build/favs-") + v[2] + ".dat"; setenv("VFX_FAVS", favs.c_str(), 1); if (!getenv("VFX_KEEP")) remove(favs.c_str());    // never the user's own
+	void *h = dlopen(v[1], RTLD_NOW); if (!h) { puts(dlerror()); return 1; } entry = (Entry)dlsym(h, "VSTPluginMain"); const std::string what = getenv("VFX_KEEP") ? "last" : v[2];
 	Ed p; p.run(3); if (p.text(0, 4) != "INT0") p.run(3);
 	const int WAVE = p.find("wave"), CLASS = p.find("wclass"), FX = p.find("fxtype");
 	if (what == "voices") {
@@ -71,6 +73,40 @@ int main(int, char **v) {
 		{ Ed q; q.d(effSetChunk, 0, st.size(), st.data()); q.run(1.5); for (int k = 0; k < NV + NG; k++) bad += q.val(k) != p.val(k); check(!bad && q.text(0, 37) == p.text(0, 37), "also in a new instance"); }
 		p.ui(U_VOICE, 0, 5); p.run(.6); p.tap(15); const std::string a = p.line(0), b = p.line(1); char cut[8]; snprintf(cut, sizeof cut, "%03d", p.val(p.find("f1cut"))); p.show("the VFX's own page"); check(a.find(std::string("CUTOFF=") + cut) != std::string::npos, "the VFX's own page shows the same cutoff");
 		const std::string lab = p.label(P_EDIT + p.find("f1amt")); check(b.find("MODAMT=" + std::string(lab.size() < 3 ? lab.substr(0, 1) + "0" + lab.substr(1) : lab)) != std::string::npos, "and the same number as the knob"); printf("  knob says %s\n", lab.c_str());
+	} else if (what == "favourites") {
+		const auto key = [&](Ed &q, const std::string &w) { for (char c : w) { const int k = c == ' ' ? NKEYS - 3 : c == '<' ? NKEYS - 2 : c == '!' ? NKEYS - 1 : int(strchr(KEYCAPS, c) - KEYCAPS); q.put(P_KEYS + k, 1); q.run(.2); } };
+		const auto tapp = [&](Ed &q, int i, double t) { q.put(P_FAV + i, 1); q.run(t); };
+		const auto typed = [&](Ed &q) { std::string s; for (int i = 0; i < 11; i++) s += char(32 + (int(std::lround(q.n(P_KBNAME + i) * 127)) & 63)); return s; };
+		const auto prog = [&](Ed &q, int i) { char b[64] = {}; q.d(effGetProgramNameIndexed, i, 0, b); return std::string(b); };
+		const auto sound = [&](Ed &q, int n) { q.ui(U_BANK, n / 6, 9); q.run(.2); q.ui(U_TILE, n % 6, 6); q.run(.6); };
+		const auto all = [&](Ed &q) { std::vector<int> r; for (int s = 0; s < 6; s++) { q.ui(U_VOICE, s, 5); q.run(.5); for (int k = 0; k < NV; k++) r.push_back(q.val(k)); } for (int k = NV; k < NV + NG; k++) r.push_back(q.val(k)); q.ui(U_VOICE, 0, 5); q.run(.4); return r; };
+		const int cut = p.find("f1cut"); check(p.e->numPrograms == 65 && prog(p, 0) == "Current Sound" && prog(p, 1) == "1 --", "an empty PRESET menu");
+		sound(p, 8); p.edit(cut, 33); p.edit(FX, 10); p.run(1.4); const auto a = all(p);
+		tapp(p, 0, .4); check(p.n(P_FAV + 3) > .5 && typed(p) == "ALTO-SAX   ", "+FAV opens the keyboard on the sound's name"); key(p, "MY SAX 2X<"); check(typed(p) == "MY SAX 2   ", "typing replaces it"); key(p, "!"); p.run(.4);
+		check(p.n(P_FAV + 3) < .5 && prog(p, 1) == "1 MY SAX 2" && p.d(effGetProgram) == 1 && p.label(P_FAV + 2) == "1  MY SAX 2", "SAVE puts it in the PRESET menu"); check(p.text(0, 16) == "FAV  MY SAX 2   ", "and the display names it"); check(a[0 * NV + cut] == 33, "with the edit");
+		sound(p, 8); check(p.text(0, 16) == "INT1   ALTO-SAX " && p.val(cut) != 33 && p.d(effGetProgram) == 0 && p.label(P_FAV + 2) == "NONE", "the VFX's own sound is untouched, the menu shows the current sound"); const std::string names = p.text(37, 66);
+		sound(p, 20); p.d(effSetProgram, 0, 1); p.run(2); check(p.text(0, 16) == "FAV  MY SAX 2   " && all(p) == a, "picked in the menu: every setting is back"); check(std::lround(p.n(P_UI + U_TILE) * 6) == 6, "no tile is lit"); p.show("panel after a load");
+		check(p.all().find("*EXIT*") == std::string::npos, "the VFX has left its WRITE page"); p.peak = 0; p.midi(0x90, 60, 100); p.run(.6); p.midi(0x80, 60, 0); check(p.peak > .02, "it sounds");
+		sound(p, 20); check(p.text(5, 11).find("STRUM") != std::string::npos, "the sound left is one tap away"); p.d(effSetProgram, 0, 1); p.run(1.5); check(p.text(0, 5) == "FAV  ", "the same favourite again"); p.ui(U_NEXT, 1, 1); p.run(.6); check(p.text(0, 4) == "INT3" && std::lround(p.n(P_UI + U_TILE) * 6) == 3, "next goes on from the last sound");
+		tapp(p, 0, .4); p.put(P_FAV + 3, 0); p.run(.3); check(p.n(P_FAV + 3) < .5 && prog(p, 2) == "2 --", "CANCEL saves nothing"); p.d(effSetProgram, 0, 9); p.run(.4); check(p.d(effGetProgram) == 0 && p.text(0, 4) == "INT3", "an empty line changes nothing");
+		tapp(p, 0, .4); key(p, "TWO!"); p.run(.4); p.edit(cut, 77); p.run(.6); tapp(p, 0, .4); key(p, "!"); p.run(.4); check(prog(p, 2) == "2 TWO" && prog(p, 3) == "3 --", "saved again under its name: replaced, not doubled");
+		p.d(effSetProgram, 0, 1); p.run(1.5); p.d(effSetProgram, 0, 2); p.run(1.5); check(p.val(cut) == 77 && p.text(0, 8) == "FAV  TWO", "from one favourite to another");
+		for (int k = 0; k < 40; k++) { p.midi(0x90, 48 + k % 24, 90); p.run(.01); if (k == 5) p.d(effSetProgram, 0, 1); p.midi(0x80, 48 + k % 24, 0); } p.run(2); check(p.text(0, 16) == "FAV  MY SAX 2   " && all(p) == a, "loads while notes are played"); p.peak = 0; p.run(3); p.peak = 0; p.run(.5); printf("  level after the notes: %.4f\n", p.peak); check(p.peak < .01, "and no note hangs");
+		auto st = p.save(); { Ed q; q.d(effSetChunk, 0, st.size(), st.data()); q.d(effSetProgram, 0, 2); q.run(3); check(q.text(5, 8) == p.text(5, 8) || q.text(5, 8) == "ALTO-SAX" , "a project opens with its own sound, whatever the menu says"); check(all(q) == a, "setting for setting"); check(prog(q, 2) == "2 TWO", "another instance lists the same favourites");
+			tapp(q, 0, .4); key(q, "THREE!"); q.run(.4); p.run(.2); check(prog(p, 3) == "3 THREE", "and shares new ones"); }
+		{ Ed q; q.d(effSetProgram, 0, 2); q.run(4); check(q.text(0, 8) == "FAV  TWO" && q.val(cut) == 77, "a favourite chosen while the synth is still starting"); tapp(q, 1, .4); check(prog(q, 2) == "2 --" && q.label(P_FAV + 2) == "NONE" && q.val(cut) == 77, "-FAV removes the one in use, the sound stays"); }
+		p.run(.2); FILE *f = fopen(favs.c_str(), "rb"); fseek(f, 0, SEEK_END); check(ftell(f) == 8 + 64 * 531, "the file is whole"); fclose(f);
+		sound(p, 8); check(p.text(37, 66) == names, "the sixty sounds are as they were");
+	} else if (what == "full") {    // one saved here, 62 copies of it put in the file, then a new process
+		p.put(P_FAV, 1); p.run(.4); p.put(P_KEYS + NKEYS - 1, 1); p.run(.4); std::vector<char> d(8 + 64 * 531); FILE *f = fopen(favs.c_str(), "rb"); const bool ok = fread(d.data(), 1, d.size(), f) == d.size(); fclose(f); check(ok && d[8] == 1, "one saved");
+		for (int i = 1; i < 63; i++) memcpy(&d[8 + i * 531], &d[8], 531);
+		f = fopen(favs.c_str(), "wb"); fwrite(d.data(), 1, d.size(), f); fclose(f); fflush(stdout); setenv("VFX_KEEP", "1", 1); execl(v[0], v[0], v[1], "full", "2", nullptr); return 1;
+	} else if (what == "last") {
+		const auto prog = [&](int i) { char b[64] = {}; p.d(effGetProgramNameIndexed, i, 0, b); return std::string(b); };
+		check(prog(63).size() > 5 && prog(64) == "64 --", "63 read back from the file"); p.put(P_FAV, 1); p.run(.4); p.put(P_KEYS, 1); p.run(.2); p.put(P_KEYS + NKEYS - 1, 1); p.run(.4); check(prog(64) == "64 1", "64 fit"); p.ui(U_NEXT, 1, 1); p.run(.6); p.put(P_FAV, 1); p.run(.4); check(p.label(P_FAV + 2) == "ALL 64 IN USE" && p.n(P_FAV + 3) < .5, "a full list says so");
+	} else if (what == "patches") {    // our four patch keys against the VFX's own PATCH SELECT page
+		p.tap(26); p.run(.4); for (int i : { 0, 1, 2, 3 }) { p.ui(U_PATCH, i, 3); p.run(.8); std::string m, u[2]; for (int k = 0; k < 6; k++) m += p.n(P_UI + U_VON1 + k) > .5 ? '1' : '0';
+			for (int r = 0; r < 2; r++) for (int c = 0; c < 40; c++) u[r] += std::lround(p.n(66 + r * 40 + c) * 127) & 64 ? '_' : ' '; printf("key %d, voices %s\n  |%s|\n  |%s|\n  |%s|\n  |%s|\n", i, m.c_str(), p.line(0).c_str(), u[0].c_str(), p.line(1).c_str(), u[1].c_str()); }
 	} else if (what == "dump") {    // values for tools/preview.py: edit_test <so> dump <sound> <voice>
 		p.ui(U_BANK, atoi(v[3]) / 6, 9); p.run(.3); p.ui(U_TILE, atoi(v[3]) % 6, 6); p.run(.4); p.ui(U_VOICE, atoi(v[4]), 5); p.run(.8); FILE *f = fopen("build/values.txt", "w"); for (int i = 0; i < P_END; i++) fprintf(f, "%d\t%f\t%s\n", i, p.n(i), p.label(i).c_str()); fclose(f);
 	} else if (what == "fxdebug") {

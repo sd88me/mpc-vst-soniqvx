@@ -14,6 +14,7 @@ Source: VFX Musician's Manual, Appendix A (archive.org, ensoniq-vfx-manual). Mea
 - QUIRK: an effect setting (pages 29..31) as the FIRST edit of a sound is lost (the type is even loaded, but not stored). The plugin first resends the cutoff unchanged.
 - Once edited, RAM 0x87A4 is 255: the plugin remembers the number, or finds it by name after a project load.
 - Pages 13/0 and 14/0 are one setting (4 poles in all): bit 0 = 3 + 1 instead of 2 + 2, bit 1 = filter 2 low pass. Semitone and octave are stored as one total.
-- Voice on / off: page 38, slot = voice, in the patch chosen (bytes 509..512 are the four voice masks). Patch select: MIDI controller 70, 0..31, 32..63, 64..95, 96..127.
+- Voice on / off: page 38, slot = voice, in the patch chosen (bytes 509..512 are the four voice masks). Patch select: MIDI controller 70, 0..31, 32..63, 64..95, 96..127 = 00, 0*, *0, ** (checked against the VFX's own page: `edit_test <so> patches`).
 - Sounds: 60 internal, program change 0..59; number n is at 0x3C8 + 1060 * (n % 30) + n / 30, every second byte. No ROM banks on this model.
 - `tools/params.py` holds every setting with range, page, slot, byte and the VFX's own display scale; it writes `src/edit_params.h`. `tests/edit_test.cpp voices|effects|sounds` checks all of them through the .so.
+- A whole sound: message type 02 with 530 bytes nibbled (1067 bytes, 0.35 s). It lands in the edit buffer, the 60 sounds stay untouched, and the WRITE page opens; until EXIT (button 50) is pressed the VFX ignores program changes. `tests/onedump.cpp`.

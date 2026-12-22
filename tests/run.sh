@@ -6,7 +6,8 @@ for t in edit_test plugin_test; do g++ -O1 -std=c++17 -w -I"$SDK/framework" test
 [ -x build/x86/host_sim ] || g++ -O1 -std=c++17 -w -I"$SDK/framework" "$SDK/tools/host-sim/host_sim.cpp" -o build/x86/host_sim -ldl -pthread || exit 1
 run() { n=$1; shift; { timeout 120 "$@" > $L/$n.txt 2>&1; echo $? > $L/$n.code; } & }
 rm -f $L/*.code
-for w in voices effects sounds; do run $w build/x86/edit_test $SO $w; done
+for w in voices effects sounds favourites full; do run $w build/x86/edit_test $SO $w; done
+export VFX_FAVS="$PWD/build/favs-other.dat"    # never the user's own
 run plugin build/x86/plugin_test $SO build/empty
 run host_sim build/x86/host_sim $SO test
 run skin python3 tests/skin_check.py ../mpc-vst-jade/skins/TUI.json ../mpc-vst-weasel208/skins/TUI.json ../mpc-vst-euclid/skins/TUI.json

@@ -8,6 +8,7 @@ chip models with the Musashi 68000 core. **You need your own ROM dumps; none are
 
 - Tabs: PLAY, WAVE, FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
 - Every voice, sound and effect setting, read back from the synth's own memory. Edits are saved in the MPC project.
+- Favourites: +FAV names and saves a sound (64 at most), and it appears in the MPC's PRESET menu in every project.
 - Test version. Tried on an MPC Live III only; the 32-bit build has not been run inside MPC.
 
 ## ROMs
