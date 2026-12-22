@@ -5,7 +5,10 @@ extern "C" {
 #include "../../third_party/Musashi/m68k.h"
 }
 
-static Machine *cur;    // the machine whose CPU context is loaded in Musashi
+#include <mutex>
+// Musashi's state is per thread; a machine is only "in" a thread between enter() and leave()
+static thread_local Machine *cur __attribute__((tls_model("initial-exec")));
+static void cpuInit() { static std::mutex m; std::lock_guard<std::mutex> l(m); m68k_init(); }    // builds shared tables the first time
 
 extern "C" {
 unsigned m68k_read_memory_8(unsigned a) { return cur->rd8(a & 0xffffff); }
@@ -34,6 +37,8 @@ Machine::Machine() : ram(0x10000), seqram(0x50000), wave0(1 << 20), wave1(1 << 2
 	otis.readPort = [](void *u) -> uint16_t { auto *m = (Machine *)u; return m->analog[m->outPort & 7]; };
 }
 Machine::~Machine() { if (cur == this) cur = nullptr; }
+void Machine::enter() { m68k_set_context(cpu.data()); cur = this; }
+void Machine::leave() { m68k_get_context(cpu.data()); cur = nullptr; }
 
 static bool slurp(const std::string &p, std::vector<uint8_t> &v, size_t want, std::string &err) {
 	FILE *f = fopen(p.c_str(), "rb");
@@ -71,15 +76,15 @@ bool Machine::load(Model m, const std::string &d, std::string &err) {
 }
 
 void Machine::reset() {
+	cur = nullptr;
 	otis.reset(); esp.reset(); panel.reset(); duart.reset();
 	duart.setIp(1, true);    // no cartridge
 	espHalted = true; now = base = sampleEnd = panelAt = midiAt = 0;
-	if (cur && cur != this) m68k_get_context(cur->cpu.data());
 	cur = this;
-	m68k_init(); m68k_set_cpu_type(M68K_CPU_TYPE_68000);
+	cpuInit(); m68k_set_cpu_type(M68K_CPU_TYPE_68000);
 	m68k_set_irq(0);
 	m68k_pulse_reset();
-	m68k_get_context(cpu.data());
+	leave();
 }
 
 int64_t Machine::cycleNow() const { return running ? base + m68k_cycles_run() : now; }
@@ -148,7 +153,6 @@ void Machine::wr8(uint32_t a, unsigned d) {
 }
 
 void Machine::tick(int32_t &l, int32_t &r) {
-	if (cur != this) { if (cur) m68k_get_context(cur->cpu.data()); m68k_set_context(cpu.data()); cur = this; }
 	sampleEnd += 16 * otis.voices();
 	while (now < sampleEnd) {
 		duart.advance(now);
@@ -166,7 +170,7 @@ void Machine::tick(int32_t &l, int32_t &r) {
 	}
 	int32_t ch[8];
 	otis.tick(ch);
-	for (int i = 0; i < 6; i++) esp.ser[i] = ch[i + 2];
+	for (int i = 0; i < 6; i++) esp.setSer(i, ch[i + 2]);
 	if (!espHalted && useEsp) esp.run();
-	l = esp.ser[6] + ch[0]; r = esp.ser[7] + ch[1];
+	l = esp.ser(6) + ch[0]; r = esp.ser(7) + ch[1];
 }

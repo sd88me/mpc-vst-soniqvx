@@ -1,6 +1,7 @@
 // Musashi configuration: plain 68000, interrupt acknowledge, program/data reads told apart (the low 32K is ROM for code, RAM for data)
 #ifndef M68KCONF__HEADER
 #define M68KCONF__HEADER
+#define M68K_TLS __thread __attribute__((tls_model("initial-exec")))
 #define M68K_OPT_OFF 0
 #define M68K_OPT_ON 1
 #define M68K_OPT_SPECIFY_HANDLER 2

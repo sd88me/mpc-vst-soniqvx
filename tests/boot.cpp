@@ -12,10 +12,11 @@ int main(int c, char **v) {
 	m->reset();
 	std::vector<int16_t> pcm; double secs = 0; int peak = 0;
 	auto t0 = std::chrono::steady_clock::now();
-	auto run = [&](double ms) {
+	auto run = [&](double ms) { m->enter();
 		for (double t = 0; t < ms / 1000;) { int32_t l, r; m->tick(l, r); const double dt = 1 / m->sampleRate(); t += dt; secs += dt;
 			auto cl = [](int x) { return int16_t(x < -32768 ? -32768 : x > 32767 ? 32767 : x); };
 			pcm.push_back(cl(l)); pcm.push_back(cl(r)); peak = std::max({ peak, abs(l), abs(r) }); }
+		m->leave();
 	};
 	auto show = [&] { printf("%7.2fs pc=%06x voices=%d peak=%d unmapped=%llu(%06x)\n  |%s|\n  |%s|\n", secs, m->pc(), m->otis.voices(), peak,
 		(unsigned long long)m->unmapped, m->lastUnmapped, m->panel.text[0], m->panel.text[1]); peak = 0; };

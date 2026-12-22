@@ -27,6 +27,7 @@ public:
 	Machine(); ~Machine();
 	bool load(Model m, const std::string &dir, std::string &err);
 	void reset();
+	void enter(); void leave();                // bracket every run of tick() on a thread
 	void tick(int32_t &l, int32_t &r);        // one output sample
 	double sampleRate() const { return cpuHz / (16 * otis.voices()); }
 	void midi(uint8_t b) { midiIn.push_back(b); }
