@@ -1,10 +1,13 @@
 // license:BSD-3-Clause
 // The VFX as an MPC instrument (Akai MPC Plugin SDK). Parameter order is frozen: append only (tools/make_skin.py uses the same numbers).
 //   0 data entry slider, 1 volume, 2..65 panel buttons 0..63, 66..145 display cells (row by row), 146..161 lamps 0..15
+//   162.. the editor: settings of the selected voice, of the sound, ten effect knobs, then selectors and lettering (src/edit_params.h, from tools/params.py)
+// An edit goes to the firmware as its own "parameter change" message and is read back from the sound in RAM, so the knobs always show the truth.
 // The panel is the real one: buttons go to the firmware, the firmware draws the display and lights the lamps.
 // Threads: the MPC's audio thread runs the machine; a worker loads the ROMs, boots, and tells the MPC what the display shows.
 #include "mpc_plugin.h"
 #include "engine/engine.h"
+#include "edit_params.h"
 #include <chrono>
 #include <dlfcn.h>
 #include <memory>
@@ -20,6 +23,9 @@
 
 namespace {
 enum { P_VALUE, P_VOLUME, P_BUTTON, P_CELL = P_BUTTON + 64, P_LAMP = P_CELL + 80, P_COUNT = P_LAMP + 16 };
+static_assert(int(P_COUNT) == int(P_EDIT), "tools/params.py");
+constexpr int NE = NV + NG + FXK, NW = NE + 1, VSTAT = NE;    // everything that can be edited; the last one is the voice on / off
+constexpr int R_NUMBER = 0x87a4, R_POINTER = 0x87a5, R_SYSEX = 0xce0b, EDITED = 0xffa418, PATCHES = 509;    // VFX OS 2.30, docs/EDITING.md
 constexpr const char *ROM_DIR = "vfx-roms";
 constexpr float kValueDefault = 819.f / 1023;    // where the engine's slider stands at power-on
 
@@ -50,6 +56,27 @@ public:
 		for (int i = 0; i < 64; i++) { snprintf(id, sizeof id, "b%d", i); snprintf(name, sizeof name, "Button %d", i); add(mpc::boolParam(id, name, false), false); }
 		for (int i = 0; i < 80; i++) { snprintf(id, sizeof id, "c%d", i); snprintf(name, sizeof name, "Display %d", i + 1); add(mpc::intParam(id, name, 0, 127, 0), false); }
 		for (int i = 0; i < 16; i++) { snprintf(id, sizeof id, "l%d", i); snprintf(name, sizeof name, "Lamp %d", i); add(mpc::boolParam(id, name, false), false); }
+		for (int i = 0; i < NV + NG; i++) {
+			const Edit &e = EDITS[i];
+			if (e.options >= 0) add(mpc::choiceParam(e.id, e.name, std::vector<std::string>(OPTIONS[e.options], OPTIONS[e.options] + e.hi + 1)), false);
+			else add(mpc::intParam(e.id, e.name, e.lo, e.hi, std::max(e.lo, 0)), false);
+		}
+		for (int i = 0; i < FXK; i++) { snprintf(id, sizeof id, "fxk%d", i); snprintf(name, sizeof name, "Effect %d", i + 1); add(mpc::floatParam(id, name, 0, 1, 0), false); }
+		add(mpc::choiceParam("voice", "Voice", { "1", "2", "3", "4", "5", "6" }), false);
+		for (int i = 0; i < 6; i++) { snprintf(id, sizeof id, "von%d", i + 1); snprintf(name, sizeof name, "Voice %d On", i + 1); add(mpc::boolParam(id, name, false), false); }
+		add(mpc::choiceParam("vstat", "Voice On", { "OFF", "ON" }), false);
+		add(mpc::intParam("bank", "Bank", 0, 9, 0), false); add(mpc::intParam("tile", "Sound", 0, 6, 6), false);
+		add(mpc::boolParam("prev", "Previous Sound", false), false); add(mpc::boolParam("next", "Next Sound", false), false);
+		add(mpc::choiceParam("patch", "Patch Select", { "0 0", "0 *", "* 0", "* *" }), false);
+		add(mpc::intParam("timbre", "Timbre", 0, 127, 64), true); add(mpc::intParam("release", "Release", 0, 127, 64), true);
+		{ std::vector<std::string> n; for (int i = 0; i <= LISTS; i++) n.push_back(std::to_string(i)); add(mpc::choiceParam("open", "List", n), false); }
+		{ std::vector<std::string> n; for (int i = 0; i <= FXK; i++) n.push_back(std::to_string(i)); add(mpc::choiceParam("fxcount", "Effect Knobs", n), false); }
+		for (int i = 0; i < NTEXT; i++) { snprintf(id, sizeof id, "t%d", i); snprintf(name, sizeof name, "Text %d", i + 1); add(mpc::intParam(id, name, 0, 127, 0), false); }
+		for (auto &w : want_) w = -1;
+		for (auto &v : val_) v = 0;
+		for (auto &t : touched_) t = 0;
+		for (auto &t : txt_) t = 0;
+		for (auto &c : cc_) c = -1;
 		for (auto &c : cell_) c = 0;
 		for (auto &l : lamp_) l = 0;
 		for (auto &t : taps_) t = -1;
@@ -64,12 +91,21 @@ public:
 
 	void parameterChanged(int i, float v) override {
 		if (i == P_VALUE || i == P_VOLUME) { slider_[i] = int(v / 100 * 1023 + .5f) << 6; return; }
-		if (i < P_BUTTON || i >= P_CELL || t_telling) return;
+		if (i < P_BUTTON || (i >= P_CELL && i < P_EDIT) || i >= P_TEXT || t_telling) return;
+		if (i >= P_EDIT) { edited(i, v); return; }
 		const int b = i - P_BUTTON; const bool on = v >= .5f;
 		if (btn_[b].exchange(on) == on) return;
 		taps_[tapW_.fetch_add(1) % TAPS] = b;    // a tap: any change that is not ours (the worker lets the button up again)
 	}
-	bool formatValue(int i, float, std::string &out) override { if (i < P_BUTTON) return false; out.clear(); return true; }
+	bool formatValue(int i, float v, std::string &out) override { 
+		if (i < P_BUTTON) return false;
+		if (i >= P_UI && i < P_TEXT) return false;
+		if (i < P_EDIT || i >= P_TEXT) { out.clear(); return true; }
+		const int k = i - P_EDIT; const Edit *e = def(k, fxType_);
+		if (!e) { out.clear(); return true; }
+		if (k < NV + NG && e->options >= 0) return false;
+		show(*e, k < NV + NG ? int(std::lround(v)) : fromKnob(*e, v), out); return true;
+	}
 
 	void saveExtraState(std::vector<uint8_t> &out) override {
 		std::lock_guard<std::mutex> g(mu_);
@@ -78,7 +114,7 @@ public:
 	void loadExtraState(const uint8_t *p, size_t n) override {
 		std::lock_guard<std::mutex> g(mu_);
 		if (!engine_) { pending_.assign(p, p + n); return; }
-		if (engine_->m.restore(p, n)) { engine_->clearTail(); held_.clear(); publish(engine_->m.panel); }
+		if (engine_->m.restore(p, n)) { engine_->clearTail(); held_.clear(); publish(engine_->m.panel); forget(); readBack(engine_->m, true); }
 	}
 
 	void process(mpc::ProcessContext &ctx) override {
@@ -88,12 +124,12 @@ public:
 			wait_[nWait_++] = e;
 		}
 		std::unique_lock<std::mutex> g(mu_, std::try_to_lock);
-		for (int t = 0; !g && t < 50; t++) { std::this_thread::yield(); g.try_lock(); }    // a save or load takes well under a millisecond
+		for (int t = 0; !g && t < 50; t++) { std::this_thread::yield(); (void)!g.try_lock(); }    // a save or load takes well under a millisecond
 		if (!g || !engine_) { if (g) nWait_ = 0; else for (int i = 0; i < nWait_; i++) wait_[i].sampleOffset = 0; return; }
 		Machine &m = engine_->m;
 		if (panic_.exchange(false)) { for (int k = 0; k < 128; k++) if (held_.on[k]) { m.midi(0x80); m.midi(k); m.midi(64); } held_.clear(); m.midi(0xb0); m.midi(64); m.midi(0); }
 		for (int i = 0; i < 2; i++) { const int v = slider_[i].exchange(-1); if (v >= 0) m.analog[i == P_VALUE ? 3 : 5] = v; }
-		buttons(m, ctx.numFrames);
+		buttons(m, ctx.numFrames); edits(m, ctx.numFrames);
 		int at = 0;
 		for (int i = 0; i < nWait_; i++) {
 			const mpc::MidiEvent &e = wait_[i]; const int to = std::min(std::max(e.sampleOffset, at), ctx.numFrames);
@@ -117,6 +153,164 @@ private:
 	struct Held { bool on[128] = {}; void clear() { memset(on, 0, sizeof on); } } held_;
 	std::atomic<uint8_t> cell_[80], lamp_[16]; uint32_t seen_ = 0;    // cell: character - 32, +64 underlined, +128 blinking
 	std::thread worker_;
+
+	// ---- the editor -------------------------------------------------------------------------------------------------------
+	std::atomic<int> want_[NW], val_[NW];             // want: voice << 16 | value + 1000, -1 nothing to do; val: what the sound holds now
+	std::atomic<double> touched_[P_END - P_EDIT];     // when the MPC last moved it: no read-back under a finger
+	std::atomic<uint8_t> txt_[NTEXT];
+	std::atomic<int> voice_{ 0 }, patch_{ 0 }, fxType_{ 0 }, bank_{ 0 }, number_{ 0 }, select_{ -1 }, step_{ 0 }, cc_[3], voices_{ 0 }, oct_{ 0 }, semi_{ 0 }, perf_{ -1 };
+	std::atomic<bool> close_{ false }; std::atomic<int> tapped_[2] = { { 0 }, { 0 } };
+	int sent_[NW] = {}, tries_[NW] = {}, turn_ = 0, last_[NW] = {}, lastNumber_ = -1; int64_t retry_[NW] = {}, clock_ = 0, quiet_ = 0, readAt_ = 0;
+
+	static const Edit *def(int k, int fx) {
+		if (k < NV + NG) return &EDITS[k];
+		const FxPage &p = FXPAGES[mpc::clamp(fx, 0, int(sizeof FXPAGES / sizeof *FXPAGES) - 1)]; k -= NV + NG;
+		return k < p.n ? &p.e[k] : nullptr;
+	}
+	static int fromKnob(const Edit &e, float v) { return e.lo + int(std::lround(v * (e.hi - e.lo))); }
+	static float toKnob(const Edit &e, int v) { return float(v - e.lo) / (e.hi - e.lo); }
+	static int scaled(int v) { return v < 0 ? -SHOWN[std::min(-v, 127)] : SHOWN[std::min(v, 127)]; }
+	static void show(const Edit &e, int v, std::string &out) {
+		char b[16]; static const char *const N[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+		switch (e.shown) {
+			case F_LEVEL: snprintf(b, sizeof b, "%d", scaled(v)); break;
+			case F_ZONE: if (v == -128) { out = "ZONE"; return; }    // fall through
+			case F_AMOUNT: snprintf(b, sizeof b, "%+d", scaled(v)); break;
+			case F_SIGNED: snprintf(b, sizeof b, "%+d", v); break;
+			case F_NOTE: snprintf(b, sizeof b, "%s%d", N[v % 12], v / 12 - 1); break;
+			case F_NIBBLE: snprintf(b, sizeof b, "%d", SHOWN[(v << 3 | v >> 1) & 127]); break;
+			case F_DOUBLE: snprintf(b, sizeof b, "%d", v * 2); break;
+			case F_OPTIONS: out = OPTIONS[e.options][mpc::clamp(v, 0, e.hi)]; return;
+			default: snprintf(b, sizeof b, "%d", v);
+		}
+		out = b;
+	}
+	// a control moved (any thread)
+	void edited(int i, float v) {
+		touched_[i - P_EDIT] = now();
+		const int k = i - P_EDIT;
+		if (k < NE) {
+			const Edit *e = def(k, fxType_); if (!e) return;
+			const int x = k < NV + NG ? int(std::lround(v)) : fromKnob(*e, v);
+			if (e->options >= 0) close_ = true;
+			if (x == val_[k] && want_[k] < 0) return;
+			want_[k] = voice_ << 16 | (x + 1000); return;
+		}
+		const int x = int(std::lround(v)), u = i - P_UI;
+		if (u == U_VOICE) voice_ = x;
+		else if (u == U_VSTAT) { if (x != (voices_ >> voice_ & 1)) want_[VSTAT] = voice_ << 16 | (x + 1000); }
+		else if (u == U_BANK) bank_ = x;
+		else if (u == U_TILE) { if (x < 6 && bank_ * 6 + x != number_) select_ = bank_ * 6 + x; }
+		else if (u == U_PREV || u == U_NEXT) { const bool n = u == U_NEXT; if (tapped_[n].exchange(x) != x) step_ += n ? 1 : -1; }    // any change is a tap
+		else if (u == U_PATCH) { if (patch_.exchange(x) != x) cc_[0] = x * 32 + 16; }
+		else if (u == U_TIMBRE) cc_[1] = x;
+		else if (u == U_RELEASE) cc_[2] = x;
+	}
+	void forget() { for (auto &w : want_) w = -1; for (auto &c : cc_) c = -1; select_ = -1; step_ = 0; }
+
+	// the current sound, one byte in two; false while the firmware is starting
+	static bool sound(Machine &m, uint32_t &p) {
+		p = m.ram[R_POINTER] << 16 | m.ram[R_POINTER + 1] << 8 | m.ram[R_POINTER + 2];
+		return (p >= 0x3c8 && p < 0x10000 - 1060) || (p >= 0xff0000 && p <= 0xffffff - 1060) || (p >= 0xc00000 && p < 0xc40000 - 1060);
+	}
+	static int unpack(int stored, uint8_t b) {
+		switch (stored) {
+			case D_U7: return b & 127;
+			case D_S: return int8_t(b);
+			case D_HI: return b >> 4;
+			case D_LO: return b & 15;
+			case D_BIT0: return b & 1;
+			case D_BIT4: return b >> 4 & 1;
+			case D_BIT5: return b >> 5 & 1;
+			case D_BIT7: return b >> 7;
+			case D_OCT: return int8_t(b) / 12;
+			case D_SEMI: return int8_t(b) % 12;
+		}
+		return b;
+	}
+	static void send(Machine &m, int voice, int page, int slot, int v) {
+		for (int b : { 0xf0, 0x0f, 5, 0, 0, 0 }) m.midi(b);
+		for (int b : { 1, voice, page, slot, v >> 8 & 255, v & 255 }) { m.midi(b >> 4); m.midi(b & 15); }
+		m.midi(0xf7);
+	}
+	// audio thread: one message at a time, repeated until the sound holds the value (the firmware is deaf while it loads an effect)
+	void edits(Machine &m, int frames) {
+		clock_ += frames; const auto ms = [this](double t) { return int64_t(t * rate_ / 1000); };
+		m.ram[R_SYSEX] = 1;
+		uint32_t p; if (!sound(m, p)) return;
+		if (clock_ >= quiet_ && m.midiIn.empty()) {
+			const int st = step_.exchange(0); int s = select_.exchange(-1);
+			if (st) s = (std::max(lastNumber_, 0) + st % 60 + 60) % 60;
+			for (int c = 0; c < 3 && s < 0; c++) { const int v = cc_[c].exchange(-1); if (v >= 0) { m.midi(0xb0); m.midi(70 + c); m.midi(v); } }
+			if (s >= 0) { for (auto &w : want_) w = -1; m.midi(0xc0); m.midi(s); quiet_ = clock_ + ms(60); }
+			else for (int n = 0; n < NW; n++) {
+				const int k = (turn_ + n) % NW; int w = want_[k]; if (w < 0) continue;
+				const int voice = w >> 16, v = (w & 0xffff) - 1000; const uint32_t at = p + 2 * voice * 83;
+				const Edit *e = k == VSTAT ? nullptr : def(k, m.rd8(p + 2 * 529));
+				if (k != VSTAT && !e) { want_[k].compare_exchange_strong(w, -1); continue; }
+				int page = 38, slot = voice, out = v; bool done;
+				if (!e) done = (m.rd8(p + 2 * (PATCHES + patch_)) >> voice & 1) == v;
+				else {
+					const uint32_t a = k < NV ? at : p; const uint8_t b = m.rd8(a + 2 * e->byte); page = e->page; slot = e->slot;
+					if (e->stored == D_OCT || e->stored == D_SEMI) {
+						(e->stored == D_OCT ? oct_ : semi_) = v; const int total = oct_ * 12 + semi_, o = int8_t(b) / 12, x = total - o * 12;
+						done = int8_t(b) == total; slot = std::abs(x) <= 12; out = slot ? x : total / 12;
+					} else {
+						done = unpack(e->stored, b) == v;
+						if (e->stored == D_BIT4 || e->stored == D_BIT5) { page = 14; slot = 0; out = e->stored == D_BIT4 ? (b >> 4 & 2) | v : v << 1 | (b >> 4 & 1); }    // both filter types are one setting
+						if (e->stored == D_KLO) out = v << 8 | m.rd8(a + 2 * (e->byte + 1));
+						if (e->stored == D_KHI) out = m.rd8(a + 2 * (e->byte - 1)) << 8 | v;
+					}
+				}
+				if (done || (tries_[k] > 8 && sent_[k] == w)) { want_[k].compare_exchange_strong(w, -1); tries_[k] = 0; continue; }
+				if (sent_[k] == w && clock_ < retry_[k]) continue;
+				if (page >= 29 && page < 32 && p != EDITED) { send(m, 0, 13, 1, m.rd8(p + 2 * 49)); quiet_ = clock_ + ms(60); break; }    // an effect setting is lost as the first edit of a sound: touch the cutoff first
+				tries_[k] = sent_[k] == w ? tries_[k] + 1 : 0; sent_[k] = w; retry_[k] = clock_ + ms(k == E_FXTYPE ? 900 : 60 << std::min(tries_[k], 3));
+				send(m, k < NV || k == VSTAT ? voice : 0, page, slot, out); quiet_ = clock_ + ms(8); turn_ = k + 1; break;
+			}
+		}
+		if (clock_ >= readAt_) { readAt_ = clock_ + ms(20); readBack(m, false); }
+	}
+	void readBack(Machine &m, bool now) {    // a value counts once it was the same twice: the firmware may be copying the sound
+		uint32_t p; if (!sound(m, p)) return;
+		const int voice = voice_, fx = m.rd8(p + 2 * 529), mask = m.rd8(p + 2 * (PATCHES + patch_)) & 63;
+		for (int k = 0; k < NE; k++) {
+			const Edit *e = def(k, fx); if (!e) { val_[k] = 0; continue; }
+			const uint8_t b = m.rd8(p + 2 * (e->byte + (k < NV ? voice * 83 : 0)));
+			if (k == E_OCT && want_[E_OCT] < 0 && want_[E_SEMI] < 0 && oct_ * 12 + semi_ != int8_t(b)) { oct_ = int8_t(b) / 12; semi_ = int8_t(b) % 12; }    // +1 octave -1 stays as set, not 11
+			const int v = k == E_OCT ? int(oct_) : k == E_SEMI ? int(semi_) : unpack(e->stored, b);
+			if (now || v == last_[k]) val_[k] = mpc::clamp(v, e->lo, e->hi);
+			last_[k] = v;
+		}
+		fxType_ = fx; voices_ = mask;
+		int number = m.ram[R_NUMBER];    // 255 once the sound is edited: keep the number, or find it by name in a project just opened
+		if (number >= 60) { number = lastNumber_; if (now || number < 0) { number = 0; for (int n = 59; n > 0; n--) { bool same = true; for (int i = 498; i < 509 && same; i++) same = m.ram[0x3c8 + 1060 * (n % 30) + n / 30 + 2 * i] == m.rd8(p + 2 * i); if (same) number = n; } } }
+		if (number != lastNumber_) { lastNumber_ = number; bank_ = number / 6; perf_ = m.rd8(p + 2 * 517) & 127; }
+		number_ = number;
+		// lettering: "INT0 TRANS-TINE", "V2 EL-PIANO", the wave, six sound names
+		const int wave = mpc::clamp(int(m.rd8(p + 2 * (voice * 83 + 74))), 0, 108); const char *const *waves = OPTIONS[EDITS[E_WAVE].options];
+		char t[NTEXT + 1]; memset(t, ' ', sizeof t); char head[24];
+		snprintf(head, sizeof head, "INT%d ", number / 6); memcpy(t, head, 5); for (int i = 0; i < 11; i++) t[5 + i] = m.rd8(p + 2 * (498 + i));
+		t[16] = 'V'; t[17] = '1' + voice; for (int i = 0; i < 9 && waves[wave][i]; i++) t[19 + i] = t[28 + i] = waves[wave][i];
+		for (int s = 0; s < 6; s++) { const int n = bank_ * 6 + s; const uint32_t q = 0x3c8 + 1060 * (n % 30) + n / 30; for (int i = 0; i < 11; i++) t[37 + s * 11 + i] = n == number ? t[5 + i] : m.ram[q + 2 * (498 + i)]; }
+		for (int i = 0; i < NTEXT; i++) { const int c = uint8_t(t[i]) - 32; txt_[i] = (c >= 0 && c < 64 ? c : 0) | ((i >= 16 && i < 28 && c > 0) || (i >= 37 && (i - 37) / 11 == number - bank_ * 6) ? 64 : 0); }
+	}
+	void tellEdits(double t) {    // worker
+		const auto put = [&](int i, float v) { if (t - touched_[i - P_EDIT] > .3 && std::fabs(get(i) - v) > .0005f) tell(i, v); };
+		const int fx = fxType_; static_assert(P_FX == P_EDIT + NV + NG, "order");
+		if (fx != shownFx_) { shownFx_ = fx; for (int k = NV + NG; k < NE; k++) touched_[k] = 0; again_ = true; }
+		for (int k = 0; k < NE; k++) { if (want_[k] >= 0) continue; const Edit *e = def(k, fx); put(P_EDIT + k, !e ? 0 : k < NV + NG ? int(val_[k]) : toKnob(*e, val_[k])); }
+		for (int v = 0; v < 6; v++) put(P_UI + U_VON1 + v, voices_ >> v & 1);
+		if (want_[VSTAT] < 0) put(P_UI + U_VSTAT, voices_ >> voice_ & 1);
+		put(P_UI + U_BANK, bank_); { const int n = number_ - bank_ * 6; if (select_ < 0) put(P_UI + U_TILE, n >= 0 && n < 6 ? n : 6); }
+		{ const int q = perf_.exchange(-1); if (q >= 0) { tell(P_UI + U_TIMBRE, q); tell(P_UI + U_RELEASE, 64); } }
+		put(P_UI + U_FXCOUNT, FXPAGES[mpc::clamp(fx, 0, 21)].n);
+		if (close_.exchange(false) && getInt(P_UI + U_OPEN)) tell(P_UI + U_OPEN, 0);
+		for (int b = 0; b < 2; b++) if (tapped_[b] && t - touched_[P_UI + U_PREV + b - P_EDIT] > .15) { tapped_[b] = 0; tell(P_UI + U_PREV + b, 0); }
+		for (int i = 0; i < NTEXT && !quit_; i++) if (getInt(P_TEXT + i) != txt_[i]) tell(P_TEXT + i, txt_[i]);
+		if (again_) { again_ = false; requestDisplayUpdate(); }    // the same knob now means something else
+	}
+	int shownFx_ = -1; bool again_ = false;
 
 	// one tap at a time: 70 ms down, 40 ms up
 	void buttons(Machine &m, int n) {
@@ -159,7 +353,7 @@ private:
 			std::lock_guard<std::mutex> g(mu_);
 			if (!pending_.empty()) { want.clear(); continue; }    // a project arrived meanwhile
 			if (rate != rate_) e->setRate(rate_);
-			publish(e->m.panel); engine_ = std::move(e); return true;
+			publish(e->m.panel); forget(); readBack(e->m, true); engine_ = std::move(e); return true;
 		}
 	}
 
@@ -181,6 +375,7 @@ private:
 			}
 			for (int i = 0; i < 16; i++) { const int l = lamp_[i]; const bool on = l == 2 || (l == 3 && lit); if (getBool(P_LAMP + i) != on) tell(P_LAMP + i, on); }
 			for (int i = 0; i < 64; i++) if (btn_[i]) { if (up[i] == 0) up[i] = t + .15; else if (t >= up[i]) { up[i] = 0; btn_[i] = false; tell(P_BUTTON + i, 0); } } else up[i] = 0;
+			if (ready) tellEdits(t);
 			nap(25);
 		}
 	}

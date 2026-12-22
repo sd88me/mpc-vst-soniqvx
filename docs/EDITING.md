@@ -8,4 +8,12 @@ Source: VFX Musician's Manual, Appendix A (archive.org, ensoniq-vfx-manual). Mea
 - Ranges: levels and cutoffs 0..127, times 0..99, amounts -127..127 (keyboard tracking of times, pitch mod and effect amounts differ), mod sources 0..15, wave 0..108, wave class 0..10.
 - First wave of each class: 0 15 23 29 34 47 63 80 103 108 109.
 - Env initial level carries bit 7 as a flag: mask it when reading. Changing the effect type loads that effect's own defaults.
-- Not tested: how a change sounds on a note already playing; voices 2 to 6; every effect type's own slots.
+
+- RAM 0xCE0B is the SysEx switch (0x86FA is not). Voices 2..6: same slots with the voice number in the message, byte + 83 * voice. A change is heard on a note already sounding.
+- Speed: a message lands about 7 ms after it was sent; the first edit of a sound takes 40 ms (it is copied). After an effect change the firmware is deaf for up to a second.
+- QUIRK: an effect setting (pages 29..31) as the FIRST edit of a sound is lost (the type is even loaded, but not stored). The plugin first resends the cutoff unchanged.
+- Once edited, RAM 0x87A4 is 255: the plugin remembers the number, or finds it by name after a project load.
+- Pages 13/0 and 14/0 are one setting (4 poles in all): bit 0 = 3 + 1 instead of 2 + 2, bit 1 = filter 2 low pass. Semitone and octave are stored as one total.
+- Voice on / off: page 38, slot = voice, in the patch chosen (bytes 509..512 are the four voice masks). Patch select: MIDI controller 70, 0..31, 32..63, 64..95, 96..127.
+- Sounds: 60 internal, program change 0..59; number n is at 0x3C8 + 1060 * (n % 30) + n / 30, every second byte. No ROM banks on this model.
+- `tools/params.py` holds every setting with range, page, slot, byte and the VFX's own display scale; it writes `src/edit_params.h`. `tests/edit_test.cpp voices|effects|sounds` checks all of them through the .so.
