@@ -309,6 +309,8 @@ private:
 		if (number >= 60) { number = lastNumber_; if (now || number < 0) { number = 0; for (int n = 59; n > 0; n--) { bool same = true; for (int i = 498; i < 509 && same; i++) same = m.ram[0x3c8 + 1060 * (n % 30) + n / 30 + 2 * i] == m.rd8(p + 2 * i); if (same) number = n; } } }
 		if (number != lastNumber_) { lastNumber_ = number; bank_ = number / 6; perf_ = m.rd8(p + 2 * 517) & 127; }
 		if (fav_ && p != favAt_) { if (p == EDITED) favAt_ = p; else fav_ = 0; }    // edited it stays the favourite; another sound was chosen
+		if (!now && !fav_ && p != EDITED && p != soundAt_) left_ = true;
+		soundAt_ = p;
 		bool own = fav_ > 0;    // not one of the sixty
 		if (!own && p == EDITED) for (int i = 498; i < 509 && !own; i++) own = m.ram[0x3c8 + 1060 * (number % 30) + number / 30 + 2 * i] != m.rd8(p + 2 * i);
 		number_ = own ? -100 : number;
@@ -340,8 +342,8 @@ private:
 	// ---- favourites -------------------------------------------------------------------------------------------------------
 	Favourites &favs_ = Favourites::shared(); int seenFavs_ = -1, shownFav_ = 0, lastProgram_ = 0; double flashUntil_ = 0; int flash_ = 0;
 	std::atomic<int> keys_[TAPS], pick_{ 0 }, fav_{ 0 }; std::atomic<unsigned> keyW_{ 0 }; unsigned keyR_ = 0; std::atomic<double> keyAt_[K_KEYS + NKEYS], ignoreUntil_{ 0 };
-	std::atomic<bool> kbOpen_{ false }; bool add_ = false, fresh_ = false; std::string typed_; uint8_t taken_[Favourites::SIZE] = {};
-	uint8_t loadData_[Favourites::SIZE] = {}; char favName_[11] = {}; std::atomic<int> load_{ 0 }; int loadFav_ = 0, loadTries_ = 0; int64_t loadAt_ = 0, loadEnd_ = 0; uint32_t favAt_ = 0;    // with mu_
+	std::atomic<bool> kbOpen_{ false }, left_{ false }; bool add_ = false, fresh_ = false; std::string typed_; uint8_t taken_[Favourites::SIZE] = {};
+	uint8_t loadData_[Favourites::SIZE] = {}; char favName_[11] = {}; std::atomic<int> load_{ 0 }; int loadFav_ = 0, loadTries_ = 0; int64_t loadAt_ = 0, loadEnd_ = 0; uint32_t favAt_ = 0, soundAt_ = 0;    // with mu_
 
 	static int keyParam(int k) { return k < K_KEYS ? P_FAV + k : P_KEYS + k - K_KEYS; }
 	void tapped(int i, bool on) {    // any thread
@@ -411,6 +413,7 @@ private:
 		if (const int n = pick_.exchange(0)) pickFavourite(n);
 		for (int k; (k = keys_[keyR_ % TAPS].exchange(-1)) >= 0; keyR_++) key(k, t);
 		if (add_ && takeSound()) { add_ = false; fresh_ = true; kbOpen_ = true; }
+		if (left_.exchange(false) && currentProgram_) shownFav_ = -1;    // the menu still named the favourite a project was saved with
 		const int f = fav_;
 		if (f != shownFav_ && !load_) { shownFav_ = f; currentProgram_ = lastProgram_ = f; again_ = true; }    // the PRESET menu follows
 		if (favs_.generation != seenFavs_) { namePrograms(); again_ = true; }

@@ -41,11 +41,11 @@ After touching the engine also run `./build.sh x86` and multi, snapshot, esp_tes
 
 ## Next
 1. On the Live III since 2026-12-22, plays; the user confirmed the panel shows after the skin fix (tests/skin_check.py guards the two forms MPC rejects).
-2. On the Live III: 0.2.0, the editor (user: "so far so good"; 0.1.0 is in /nvme/plugin-backups). Built and tested offline only: **0.3.0** = favourites, PRESET menu, naming keyboard, Sounds tile.
-   The Live III was off on 2026-12-22 evening. Install (ask first): copy the build folder beside the old one, keep vfx-roms/ (ROMs and vfx-favourites.dat), swap with MPC stopped.
-   To check there: envelope dragging, pop-up lists, RangedEnabling knobs (WAVE, EFFECTS), CPU with chords, project reopen; for 0.3.0: keyboard taps, PRESET menu listing and following (the plugin sets the current program itself when a sound is chosen, new for our ports), Sounds tile.
+2. 0.3.0 is on the Live III (2026-12-23; 0.2.0 in /nvme/plugin-backups, tar + folder). Checked there through the remote: Sounds tile, sounds, naming keyboard, PRESET menu both ways, -FAV, envelope and knob drags, wave and effect lists, all ten effect knobs, project reopen with edits, no restarts.
+   CPU with a 12-note chord: busiest audio thread 15% of a core. Not checked: by ear, Q-Links by hand, several instances, the Force.
+   The MPC never shows a control with RangedEnabling/n/n (a range of one value): use IndexedEnabling (make_skin.py does). 0.2.0 has that fault on the tenth effect knob.
    version.xml uiversion must stay 0.1.0.0. validate.py: the "cuts through" warnings are the pop-up lists and the keyboard lying over the page.
-3. Tester pack: `python3 tools/package_tester.py` -> dist/VFX-Beta-0.2.0-tester.zip (git-ignored, no ROMs, INSTALL.txt + LICENCES.txt). Given to the user 2026-12-22.
+3. Tester pack: `python3 tools/package_tester.py` -> dist/VFX-Beta-<version>-tester.zip (git-ignored, no ROMs, INSTALL.txt + LICENCES.txt). 0.2.0 given to the user 2026-12-22, 0.3.0 on 2026-12-23.
    ROMs are never put in a shared pack (the user asked; declined). Offered instead: a ROM checker script for testers, not built.
 4. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).
 Local git only, no remote. Not installed on the Force.

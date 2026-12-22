@@ -86,7 +86,9 @@ class Page:
 VFDHEX, CLEAR = "ff5cffd6", (0, 0, 0, 3)    # alpha 3: invisible, but still a place to tap
 KW, KH, FRAMES = 100, 112, 65
 def indexed(k, name, n): return "IndexedEnabling/%d/%d/Parameter %d" % (k, n, E.P(name))
-def ranged(a, b, name, n): return "RangedEnabling/%d/%d/%d/Parameter %d" % (a, b, n, E.P(name))
+def ranged(a, b, name, n):
+    if a == b: return indexed(a, name, n)    # the MPC never shows a control whose range is one value
+    return "RangedEnabling/%d/%d/%d/Parameter %d" % (a, b, n, E.P(name))
 def value_label(b, h=17.0, just="horizontallyCentred verticallyCentred"):
     return entry("value", "Label", {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium", "style": "SemiBold", "height": h * 1.35}, "colour": VFDHEX, "justification": just, "case": "Original"}, "type": "Value", "handleName": "Data"}, b)
 def knob_strip(name, bi):
