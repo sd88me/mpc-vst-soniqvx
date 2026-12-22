@@ -31,7 +31,7 @@ constexpr float kValueDefault = 819.f / 1023;    // where the engine's slider st
 
 mpc::PluginInfo makeInfo() {
 	mpc::PluginInfo i; i.name = VFX_NAME; i.vendor = "sd88me"; static_assert(sizeof VFX_UID == 5, "four characters");
-	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 10; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
+	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 20; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
 	return i;
 }
 // <plugin folder>/VST/x.so -> <plugin folder>/vfx-roms
@@ -114,7 +114,8 @@ public:
 	void loadExtraState(const uint8_t *p, size_t n) override {
 		std::lock_guard<std::mutex> g(mu_);
 		if (!engine_) { pending_.assign(p, p + n); return; }
-		if (engine_->m.restore(p, n)) { engine_->clearTail(); held_.clear(); publish(engine_->m.panel); forget(); readBack(engine_->m, true); }
+		if (engine_->m.restore(p, n)) { engine_->clearTail(); held_.clear(); publish(engine_->m.panel); readBack(engine_->m, true); }
+		forget();    // the settings that came with the project are in the state already; a damaged one must not half apply
 	}
 
 	void process(mpc::ProcessContext &ctx) override {
@@ -159,7 +160,7 @@ private:
 	std::atomic<double> touched_[P_END - P_EDIT];     // when the MPC last moved it: no read-back under a finger
 	std::atomic<uint8_t> txt_[NTEXT];
 	std::atomic<int> voice_{ 0 }, patch_{ 0 }, fxType_{ 0 }, bank_{ 0 }, number_{ 0 }, select_{ -1 }, step_{ 0 }, cc_[3], voices_{ 0 }, oct_{ 0 }, semi_{ 0 }, perf_{ -1 };
-	std::atomic<bool> close_{ false }; std::atomic<int> tapped_[2] = { { 0 }, { 0 } };
+	std::atomic<int> level_[2] = { { 64 }, { 64 } }; std::atomic<bool> close_{ false }; std::atomic<int> tapped_[2] = { { 0 }, { 0 } };
 	int sent_[NW] = {}, tries_[NW] = {}, turn_ = 0, last_[NW] = {}, lastNumber_ = -1; int64_t retry_[NW] = {}, clock_ = 0, quiet_ = 0, readAt_ = 0;
 
 	static const Edit *def(int k, int fx) {
@@ -203,8 +204,7 @@ private:
 		else if (u == U_TILE) { if (x < 6 && bank_ * 6 + x != number_) select_ = bank_ * 6 + x; }
 		else if (u == U_PREV || u == U_NEXT) { const bool n = u == U_NEXT; if (tapped_[n].exchange(x) != x) step_ += n ? 1 : -1; }    // any change is a tap
 		else if (u == U_PATCH) { if (patch_.exchange(x) != x) cc_[0] = x * 32 + 16; }
-		else if (u == U_TIMBRE) cc_[1] = x;
-		else if (u == U_RELEASE) cc_[2] = x;
+		else if (u == U_TIMBRE || u == U_RELEASE) { const int c = u == U_RELEASE; if (level_[c].exchange(x) != x) cc_[1 + c] = x; }
 	}
 	void forget() { for (auto &w : want_) w = -1; for (auto &c : cc_) c = -1; select_ = -1; step_ = 0; }
 
@@ -303,7 +303,7 @@ private:
 		for (int v = 0; v < 6; v++) put(P_UI + U_VON1 + v, voices_ >> v & 1);
 		if (want_[VSTAT] < 0) put(P_UI + U_VSTAT, voices_ >> voice_ & 1);
 		put(P_UI + U_BANK, bank_); { const int n = number_ - bank_ * 6; if (select_ < 0) put(P_UI + U_TILE, n >= 0 && n < 6 ? n : 6); }
-		{ const int q = perf_.exchange(-1); if (q >= 0) { tell(P_UI + U_TIMBRE, q); tell(P_UI + U_RELEASE, 64); } }
+		{ const int q = perf_.exchange(-1); if (q >= 0) { level_[0] = q; level_[1] = 64; tell(P_UI + U_TIMBRE, q); tell(P_UI + U_RELEASE, 64); } }
 		put(P_UI + U_FXCOUNT, FXPAGES[mpc::clamp(fx, 0, 21)].n);
 		if (close_.exchange(false) && getInt(P_UI + U_OPEN)) tell(P_UI + U_OPEN, 0);
 		for (int b = 0; b < 2; b++) if (tapped_[b] && t - touched_[P_UI + U_PREV + b - P_EDIT] > .15) { tapped_[b] = 0; tell(P_UI + U_PREV + b, 0); }

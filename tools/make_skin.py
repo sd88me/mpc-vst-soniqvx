@@ -2,6 +2,9 @@
 """The plain working screen: skins/TUI.json, Q-Links.json and pictures; --preview writes build/preview-*.png. Parameter numbers: src/VfxPlugin.cpp."""
 import json, os, re, shutil, sys
 from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import params as E
+from math import cos, sin, radians
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + "/skins"
 VALUE, VOLUME, BUTTON, CELL, LAMP = 0, 1, 2, 66, 146
 W, H, S = 1280, 628, 3
@@ -21,12 +24,12 @@ def segments():
     for c, b in extra.items():
         if not v[ord(c) - 32]: v[ord(c) - 32] = b
     return v
-def cells():
+def cells(name="vfd", w=CW, h=CH):
     """128 frames: 64 characters, plain then underlined, drawn from the display's own segments"""
     L, R, T, M, D, C = 6, 24, 6, 20, 34, 15
     seg = {0: (L, T, L, M), 1: (R, T, R, M), 2: (L, T, R, T), 3: (C, T, C, M), 4: (C, M, L, D), 5: (R, M, R, D), 6: (L, T, C, M), 7: (R, T, C, M),
            9: (L, D, R, D), 10: (C, M, C, D), 11: (C, M, R, D), 13: (L, M, L, D), 14: (C, M, R, M), 15: (L, M, C, M)}
-    strip = Image.new("RGB", (CW, CH * 128), GLASS)
+    strip = Image.new("RGB", (w, 128 * h), GLASS)
     for f in range(128):
         im, d = big(CW, CH, GLASS + (255,)); bits = segments()[f % 64]
         for b, (x0, y0, x1, y1) in seg.items():
@@ -36,13 +39,13 @@ def cells():
                 d.line([sl(x0 + dx * k, y0 + dy * k), (y0 + dy * k) * S, sl(x1 - dx * k, y1 - dy * k), (y1 - dy * k) * S], fill=VFD, width=int(2.6 * S))
         if bits >> 12 & 1: d.ellipse([25 * S, 33 * S, 28 * S, 36 * S], fill=VFD)
         if f >= 64: d.rectangle([3 * S, 40 * S, 27 * S, 42.5 * S], fill=VFD)
-        strip.paste(im.convert("RGB").resize((CW, CH), Image.LANCZOS), (0, f * CH))
-    strip.save(OUT + "/vfd.png", optimize=True)
+        strip.paste(im.convert("RGB").resize((w, h), Image.LANCZOS), (0, f * h))
+    strip.save(OUT + "/" + name + ".png", optimize=True)
 
-def entry(name, typ, data, b, param=None, focus="No", when="Always"):
+def entry(name, typ, data, b, param=None, focus="No", when="Always", ind=None):
     return {"version": 2, "componentData": {"version": 1, "name": name, "type": typ, "data": data},
             "handle remapping": {"version": 1, "map": [] if param is None else [{"key": "Data", "value": "Parameter %d" % param}]},
-            "bounds": {"version": 1, "acceptsHWFocus": focus, "showWhenDataModelInvalid": "Show", "whenVisible": when, "boundsType": "Absolute", "bounds": b}}
+            "bounds": {"version": 1, "acceptsHWFocus": focus, "showWhenDataModelInvalid": "Show", "whenVisible": when, "boundsType": "Absolute", "bounds": b, **({"version": 2, "additionalInvalidatingHandles": ind} if ind else {})}}
 def back(c="0"): return {"version": 1, "focussed": {"version": 1, "colour": c, "image": ""}, "unfocussed": {"version": 1, "colour": c, "image": ""}}
 def comp(kids, actions=(), ignore=False, bg="0"):
     return {"version": 2, "actions": list(actions), "backgroundData": back(bg), "ignoreMousePresses": ignore, "disableCoarseDataWheel": False, "componentsData": kids}
@@ -72,17 +75,165 @@ class Page:
         for i, (n, l) in enumerate(keys): s.key(n, l, x + i % cols * (w + gx), y + i // cols * (h + gy), w, h)
     def slider(s, label, p, x, y):
         s.text(label, x, y - 12, 16, "lm"); s.kids.append(entry(label.lower(), "slider", {"version": 1, "handleName": "Data"}, B(x, y, 340, 56), p, "Yes")); s.taps.append((x, y, 340, 56))
-    def tab(s, i):
+    def tab(s, i, sub=0):
         save(s.im, s.name + ".png")
         for a in range(len(s.taps)):
             for b in range(a):
                 (x, y, w, h), (u, v, q, r) = s.taps[a], s.taps[b]; assert x >= u + q or u >= x + w or y >= v + r or v >= y + h, ("overlap", s.name, s.taps[a], s.taps[b])
         for x, y, w, h in s.taps: assert x >= 0 and y >= 0 and x + w <= W and y + h <= H, ("off the page", x, y, w, h)
-        return {"version": 1, "tabName": s.name.upper(), "fnKeyIndex": i, "fnKeySubIndex": 0, "componentDefinition": comp(s.kids, bg="ff26282c"), "qlinkBoundsData": []}
+        return {"version": 1, "tabName": "PANEL", "fnKeyIndex": i, "fnKeySubIndex": sub, "componentDefinition": comp(s.kids, bg="ff26282c"), "qlinkBoundsData": []}
+
+VFDHEX, CLEAR = "ff5cffd6", (0, 0, 0, 3)    # alpha 3: invisible, but still a place to tap
+KW, KH, FRAMES = 100, 112, 65
+def indexed(k, name, n): return "IndexedEnabling/%d/%d/Parameter %d" % (k, n, E.P(name))
+def ranged(a, b, name, n): return "RangedEnabling/%d/%d/%d/Parameter %d" % (a, b, n, E.P(name))
+def value_label(b, h=17.0, just="horizontallyCentred verticallyCentred"):
+    return entry("value", "Label", {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium", "style": "SemiBold", "height": h * 1.35}, "colour": VFDHEX, "justification": just, "case": "Original"}, "type": "Value", "handleName": "Data"}, b)
+def knob_strip(name, bi):
+    strip = Image.new("RGBA", (84, 84 * FRAMES))
+    for f in range(FRAMES):
+        im, d = big(84, 84, (0, 0, 0, 0)); c, R, a = 42, 30, 135 + 270 * f / (FRAMES - 1); m = 270 if bi else 135
+        ring = [(c - R - 8) * S, (c - R - 8) * S, (c + R + 8) * S, (c + R + 8) * S]; d.arc(ring, 135, 405, fill=(58, 62, 68), width=4 * S)
+        if abs(a - m) > 2.5: d.arc(ring, min(a, m), max(a, m), fill=VFD, width=4 * S)
+        d.ellipse([(c - R) * S, (c - R + 3) * S, (c + R) * S, (c + R + 3) * S], fill=(14, 15, 16))
+        for i in range(R): g = 78 - i if i < 3 else 52 + i // 3; d.ellipse([(c - R + i) * S, (c - R + i) * S, (c + R - i) * S, (c + R - i) * S], fill=(g, g, g + 3))
+        t = radians(a); d.line([(c + 12 * cos(t)) * S, (c + 12 * sin(t)) * S, (c + 27 * cos(t)) * S, (c + 27 * sin(t)) * S], fill=INK, width=4 * S)
+        strip.paste(im.resize((84, 84), Image.LANCZOS), (0, 84 * f))
+    strip.save(OUT + "/" + name + ".png", optimize=True)
+MADE = {}
+def art(name, w, h, draw):
+    if name not in MADE: MADE[name] = 1; im, d = big(w, h, (0, 0, 0, 0)); draw(im, d); save(im, name)
+    return name
+def slugged(t): return re.sub(r"\W+", "_", t.replace("+", "p").replace("*", "s").replace(".", "d")).strip("_").lower() or "blank"
+def box_key(d, w, h, on, label, px, lamp=False):
+    d.rounded_rectangle([S, 3 * S, w * S - S, h * S - S], 5 * S, fill=(18, 19, 21)); d.rounded_rectangle([S, S, w * S - S, (h - 3) * S], 5 * S, fill=(112, 118, 128) if on else (64, 67, 73), outline=(150, 156, 166) if on else EDGE, width=S)
+    f = font(px)
+    while f.getlength(label) > (w - 8) * S: px -= .5; f = font(px)
+    d.text((w * S / 2, ((h - 3) / 2 + (7 if lamp else 0)) * S), label, font=f, fill=INK, anchor="mm")
+
+class Edit:
+    """One editor page. Coordinates are the page's own (the MPC's bar above it is not counted)."""
+    def __init__(s, name, title):
+        s.name, s.title, s.groups, s.q, s.lists, s.taps, s.whens = name, title, [], [], [], [], []
+        s.im, s.d = big(W, H, BODY + (255,)); s.kids = [entry("panel", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": name + ".png"}, B(0, 0, W, H))]
+        for y in range(H * S): k = 1.12 - .22 * y / (H * S); s.d.line([0, y, W * S, y], fill=(int(34 * k), int(36 * k), int(40 * k)))
+        s.d.rounded_rectangle([20 * S, 12 * S, 720 * S, 76 * S], 4 * S, fill=GLASS, outline=(14, 15, 17), width=3 * S)
+        s.cells(E.T_SOUND, 16, 36, 28); s.cells(E.T_VOICE, 12, 442, 28); s.text("VOICE", 742, 20, 14, "lm", (150, 155, 162))
+        for i in range(6): s.key("voice", str(i + 1), 742 + i * 86, 32, 80, 44, i, 6, lamp="von%d" % (i + 1))
+    def text(s, t, x, y, px, a="mm", c=INK): s.d.text((x * S, y * S), t, font=font(px), fill=c, anchor=a)
+    def add(s, e, tap=None, ind=None):
+        s.kids.append(e)
+        if tap: s.taps.append(tap + (tuple(ind or ()),))
+    def cells(s, at, n, x, y):
+        for i in range(n): s.add(entry("text %d" % (at + i), "Image", {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": "vfds.png", "numFrames": 128, "handleName": "Data"}, B(x + i * 21, y, 21, 32), E.TEXT + at + i))
+    def button(s, par, on, off, x, y, w, h, k=1, n=1, ind=None): s.add(entry("%s %d" % (par, k), "Button", {"version": 2, "onImage": on, "offImage": off, "buttonId": k, "numButtonsInGroup": n, "handleName": "Data", "gestureBehaviour": "Instant"}, B(x, y, w, h), E.P(par), ind=ind), (x, y, w, h), ind)
+    def key(s, par, label, x, y, w, h, k=1, n=1, px=16, lamp=None, ind=None):
+        pics = [art("e_%s_%dx%d_%d%s.png" % (slugged(label), w, h, on, "l" if lamp else ""), w, h, lambda im, d: box_key(d, w, h, on, label, px, lamp)) for on in (0, 1)]
+        s.button(par, pics[1], pics[0], x, y, w, h, k, n, ind)
+        if lamp: s.add(entry(lamp, "Image", {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": "lamp.png", "numFrames": 2, "handleName": "Data"}, B(x + w // 2 - 15, y + 4, 30, 10), E.P(lamp)))
+    def keys(s, par, labels, x, y, w, h, cols=1, gx=6, gy=8, ind=None, px=15):
+        for i, l in enumerate(labels): s.key(par, l, x + i % cols * (w + gx), y + i // cols * (h + gy), w, h, i, len(labels), px, ind=ind)
+    def box(s, title, x, y, w, h, q=None):
+        s.d.rounded_rectangle([x * S, y * S, (x + w) * S, (y + h) * S], 5 * S, outline=EDGE, width=S)
+        s.d.rectangle([(x + 14) * S, (y - 3) * S, (x + 26) * S + font(15).getlength(title), (y + 3) * S], fill=(35, 37, 41)); s.text(title, x + 20, y, 15, "lm", VFD)
+        if q: s.groups.append(B(x, y, w, h)); s.q.append(q)
+    def caption(s, t, cx, y, ind=None):
+        if not ind: return s.text(t, cx, y, 14)
+        s.add(entry("caption", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art("c_%s.png" % slugged(t), 130, 20, lambda im, d: d.text((65 * S, 10 * S), t, font=font(14), fill=INK, anchor="mm"))}, B(cx - 65, y - 10, 130, 20), ind=ind))
+    def knob(s, par, label, cx, cy, ind=None, strip=None):
+        e = next((e for e in E.VOICE + E.GLOBAL if e[0] == par), None); bi = bool(e) and e[2] < 0
+        if strip: s.add(entry("caption", "Image", {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": strip, "numFrames": 22, "handleName": "Data"}, B(cx - 65, cy - 60, 130, 20), E.P("fxtype")))
+        else: s.caption(label, cx, cy - 50, ind)
+        s.add(entry(par, "knob bi" if bi else "knob", {"version": 1, "handleName": "Data"}, B(cx - KW // 2, cy - 42, KW, KH), VOLUME if par == "volume" else E.P(par), "Yes", ind=ind), (cx - KW // 2, cy - 42, KW, KH), ind)
+    def well(s, x, y, w): s.d.rounded_rectangle([x * S, y * S, (x + w) * S, (y + 38) * S], 3 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S)
+    def field(s, par, label, x, y, w, ind=None, h=38):
+        """live text in a window; a tap opens its list"""
+        if ind: s.add(entry("window", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art("well_%d.png" % w, w, 38, lambda im, d: d.rounded_rectangle([0, 0, w * S - 1, 38 * S - 1], 3 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S))}, B(x, y, w, 38), ind=ind))
+        elif h == 38: s.well(x, y, w)
+        s.caption(label, x + w // 2, y - 11, ind)
+        if par != "wave": e = value_label(B(x + 4, y, w - 8, h)); e["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P(par)}]; e["bounds"] = entry("", "", {}, B(x + 4, y, w - 8, h), ind=ind)["bounds"]; s.add(e)
+        blank = art("blank_%dx%d.png" % (w, h), w, h, lambda im, d: d.rectangle([0, 0, w * S, h * S], fill=CLEAR)); s.lists.append(par)
+        s.button("open", blank, blank, x, y, w, h, E.LISTS.index(par) + 1, len(E.LISTS) + 1, ind)
+    def env(s, n, x, y, w, h):
+        k = "e%d" % n; s.box("ENVELOPE %d" % n, x, y, w, h, [k + "t0", k + "l1", k + "t3", k + "rel"]); X, Y, Q, R = x + 14, y + 18, w - 130, h - 32
+        s.d.rounded_rectangle([X * S, Y * S, (X + Q) * S, (Y + R) * S], 3 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S)
+        for i in range(1, 5): s.d.line([(X + Q * i / 5) * S, (Y + 6) * S, (X + Q * i / 5) * S, (Y + R - 6) * S], fill=(20, 44, 42), width=S)
+        d = {"version": 1, "envelopeType": "Pitch", "envelopeStyle": "WithoutHeader", "envelopeName": "envelope %d" % n, "backgroundColour": "00000000", "scaleColour": "00000000", "lineColour": VFDHEX, "fillColour": "00000000", "highlightColour": "2a5cffd6", "lineWidth": 3,
+             "handleWidth": 28, "handleHeight": 28, "handleShape": "Circle", "handleLineWidth": 3, "handleLineColour": VFDHEX, "handleFillColour": "ff060e10", "handleTextColour": "00000000", "handleLineWidthOnPressed": 3, "handleLineColourOnPressed": VFDHEX, "handleFillColourOnPressed": VFDHEX,
+             "handleTextColourOnPressed": "00000000", "handleArrowLineColourOnPressed": VFDHEX, "handleArrowFillColourOnPressed": "ff060e10"}
+        for a, b in zip(("Level1", "Delay", "Level2", "Attack", "Level3", "Decay", "Sustain", "Release", "Level5"), ("l0", "t0", "l1", "t1", "l2", "t2", "l3", "t3", "l4")): d["pitchEnvelope%sHandle" % a] = "Parameter %d" % E.P(k + b)
+        d.update({"forceHideShapeHandles": True, "forceCurveShape": 0.5, "curveType": "Quadratic"}); s.add(entry("env %d" % n, "Envelope", d, B(X + 17, Y + 17, Q - 34, R - 34), focus="Yes"), (X, Y, Q, R)); s.knob(k + "rel", "RELEASE", x + w - 58, y + 130)
+    def response(s, n, x, y, w, h, wide=False):
+        k = "e%d" % n; s.box("ENVELOPE %d RESPONSE" % n, x, y, w, h, [k + "vlev", k + "vatk", k + "kbd"])
+        for i, (a, b) in enumerate((("vlev", "VEL LEVEL"), ("vatk", "VEL ATTACK"), ("kbd", "KEYBOARD"))): s.knob(k + a, b, x + 64 + i * (118 if not wide else 130), y + (78 if not wide else 120))
+        if wide: s.field(k + "mode", "MODE", x + 420, y + 66, 176); s.field(k + "curve", "VEL CURVE", x + 420, y + 156, 176)
+        else: s.field(k + "mode", "MODE", x + 20, y + 200, 156); s.field(k + "curve", "VEL CURVE", x + 190, y + 200, 156)
+    def popups(s):
+        for par in s.lists:
+            n, opt = E.LISTS.index(par) + 1, E.options(par); ind = [indexed(n, "open", len(E.LISTS) + 1)]; rows, cw, ch = (16, 174, 34) if par == "wave" else (min(8, len(opt)) if len(opt) <= 16 else 11, 220, 46)
+            cols = (len(opt) + rows - 1) // rows; w, h = cols * cw + 20, rows * ch + 58; x, y = (W - w) // 2, (H - h) // 2; name = "list_%s.png" % par
+            def panel(im, d):
+                d.rounded_rectangle([0, 0, w * S - 1, h * S - 1], 8 * S, fill=(30, 32, 36, 255), outline=VFD, width=2 * S); t = next(e[1] for e in E.VOICE + E.GLOBAL if e[0] == par).upper(); d.text((18 * S, 25 * S), t, font=font(18), fill=VFD, anchor="lm")
+                for i, o in enumerate(opt):
+                    a, b = 10 + i // rows * cw, 48 + i % rows * ch; tint = par == "wave" and sum(i >= c for c in E.CLASS_FIRST) % 2; d.rounded_rectangle([(a + 2) * S, (b + 2) * S, (a + cw - 2) * S, (b + ch - 2) * S], 3 * S, fill=(16, 34, 34, 255) if tint else GLASS); d.text(((a + cw / 2) * S, (b + ch / 2) * S), o, font=font(16), fill=INK, anchor="mm")
+            shade = art("shade.png", W, H, lambda im, d: d.rectangle([0, 0, W * S, H * S], fill=(0, 0, 0, 150)))
+            s.button("open", shade, shade, 0, 0, W, H, 0, len(E.LISTS) + 1, ind)
+            s.kids.append(entry("list", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art(name, w, h, panel)}, B(x, y, w, h), ind=ind))
+            hit = [art("hit_%dx%d_%d.png" % (cw, ch, on), cw, ch, lambda im, d: d.rounded_rectangle([3 * S, 3 * S, (cw - 3) * S, (ch - 3) * S], 3 * S, fill=CLEAR, outline=VFD if on else CLEAR, width=2 * S)) for on in (0, 1)]
+            for i in range(len(opt)): s.button(par, hit[1], hit[0], x + 10 + i // rows * cw, y + 48 + i % rows * ch, cw, ch, i, len(opt), ind)
+            s.key("open", "X", x + w - 62, y + 6, 52, 38, 0, len(E.LISTS) + 1, ind=ind)
+    def tab(s, i, sub=0):
+        save(s.im, s.name + ".png"); t = s.taps
+        for a in range(len(t)):
+            for b in range(a):
+                (x, y, w, h, i1), (u, v, q, r_, i2) = t[a], t[b]
+                assert i1 != i2 or x >= u + q or u >= x + w or y >= v + r_ or v >= y + h, ("overlap", s.name, t[a], t[b])
+        for x, y, w, h, _ in t: assert x >= 0 and y >= 0 and x + w <= W and y + h <= H, ("off the page", s.name, x, y, w, h)
+        s.popups(); return {"version": 1, "tabName": s.title, "fnKeyIndex": i, "fnKeySubIndex": sub, "componentDefinition": comp(s.kids, bg="ff26282c"), "qlinkBoundsData": s.groups}
+
+def editor():
+    KN = [(0, 104), (0, 208), (0, 312)]
+    p = Edit("e_play", "PLAY"); p.box("SOUNDS", 20, 102, 800, 226)
+    for i in range(6):
+        x, y = 36 + i % 3 * 258, 122 + i // 3 * 98; p.d.rounded_rectangle([x * S, y * S, (x + 250) * S, (y + 90) * S], 4 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S); p.cells(E.T_TILES + 11 * i, 11, x + 10, y + 27)
+        pics = [art("tile_%d.png" % on, 250, 90, lambda im, d: d.rounded_rectangle([S, S, 249 * S, 89 * S], 4 * S, fill=CLEAR, outline=VFD if on else CLEAR, width=3 * S)) for on in (0, 1)]; p.button("tile", pics[1], pics[0], x, y, 250, 90, i, 7)
+    p.box("BANK", 836, 102, 424, 226); p.keys("bank", [str(i) for i in range(10)], 852, 120, 73, 58, 5, 7, 8, px=18); p.key("prev", "PREVIOUS", 852, 260, 192, 56); p.key("next", "NEXT", 1052, 260, 192, 56)
+    p.box("PERFORMANCE", 20, 354, 616, 140, ["volume", "timbre", "release", "gtime"])
+    for i, (a, b) in enumerate((("volume", "VOLUME"), ("timbre", "TIMBRE"), ("release", "RELEASE"), ("gtime", "GLIDE TIME"))): p.knob(a, b, 98 + i * 153, 424)
+    p.box("PATCH SELECT", 652, 354, 608, 140); p.keys("patch", ["0 0", "0 *", "* 0", "* *"], 668, 384, 138, 84, 4, 8, 8, px=20)
+    p.box("PROGRAM", 20, 518, 1240, 98)
+    for i, (a, b) in enumerate((("bend", "BEND RANGE"), ("dmult", "DELAY MULT"), ("ptsw", "PITCH TABLE"), ("fxtype", "EFFECT"))): p.field(a, b, 40 + i * 246 + (246 if i else 0), 558, 216)
+    p.caption("RESTRIKE", 394, 547); p.well(286, 558, 216); p.add(entry("restrike", "number", {"version": 1, "handleName": "Data"}, B(286, 558, 216, 38), E.P("restrike"), "Yes"), (286, 558, 216, 38))
+    w = Edit("e_wave", "WAVE"); n = 10; w.box("WAVE", 20, 102, 860, 226, ["wstart", "wvel", "wdelay"]); w.field("wclass", "CLASS", 36, 144, 220); w.well(272, 144, 592); w.cells(E.T_WAVE, 9, 474, 147); w.field("wave", "WAVE", 272, 144, 592)
+    normal, multi = [ranged(0, 6, "wclass", n)], [indexed(9, "wclass", n)]
+    w.knob("wstart", "START", 340, 254, normal); w.knob("mstart", "LOOP START", 340, 254, multi); w.knob("wvel", "", 464, 254, normal); w.caption("VEL MOD", 464, 204, [ranged(0, 5, "wclass", n)]); w.caption("MOD AMT", 464, 204, [indexed(6, "wclass", n)]); w.knob("mlen", "LENGTH", 464, 254, multi); w.knob("wdelay", "DELAY", 588, 254)
+    w.field("tsrc", "MOD SOURCE", 36, 246, 220, [indexed(6, "wclass", n)]); w.keys("wdir", ["FORWARD", "REVERSE"], 672, 232, 92, 52, 2, 6, ind=[ranged(0, 5, "wclass", n)]); w.keys("mdir", ["FORWARD", "REVERSE"], 672, 232, 92, 52, 2, 6, ind=multi)
+    w.box("PITCH", 896, 102, 364, 226, ["oct", "semi", "fine"]); [w.knob(a, b, 960 + i * 118, 176) for i, (a, b) in enumerate((("oct", "OCTAVE"), ("semi", "SEMITONE"), ("fine", "FINE")))]; w.field("ptable", "PITCH TABLE", 916, 278, 324)
+    w.box("PITCH MOD", 20, 354, 440, 260, ["penv", "plfo", "pamt"]); [w.knob(a, b, 98 + i * 142, 432) for i, (a, b) in enumerate((("penv", "ENV 1"), ("plfo", "LFO"), ("pamt", "MOD AMT")))]; w.field("psrc", "MOD SOURCE", 40, 554, 190); w.field("glide", "GLIDE", 246, 554, 194); w.env(1, 476, 354, 784, 260)
+    f = Edit("e_filter", "FILTER"); f.box("FILTER 1", 20, 102, 612, 226, ["f1cut", "f1kbd", "f1env", "f1amt"]); f.keys("f1poles", ["LOW PASS / 2", "LOW PASS / 3"], 36, 122, 140, 46); f.field("f1src", "MOD SOURCE", 36, 264, 140)
+    f.box("FILTER 2", 648, 102, 612, 226, ["f2cut", "f2kbd", "f2env", "f2amt"]); f.keys("f2pass", ["HIGH PASS", "LOW PASS"], 664, 122, 140, 46); f.field("f2src", "MOD SOURCE", 664, 264, 140)
+    for i, (a, b) in enumerate((("cut", "CUTOFF"), ("kbd", "KEYBOARD"), ("env", "ENV 2"), ("amt", "MOD AMT"))): f.knob("f1" + a, b, 246 + i * 107, 220); f.knob("f2" + a, b, 874 + i * 107, 220)
+    f.env(2, 20, 354, 860, 260); f.response(2, 896, 354, 364, 260)
+    o = Edit("e_output", "OUTPUT"); o.box("VOLUME", 20, 102, 612, 226, ["vol", "vamt", "kscale", "vthr"]); o.caption("THIS VOICE", 106, 124); o.keys("vstat", ["OFF", "ON"], 36, 138, 67, 50, 2, 6); o.field("vsrc", "MOD SOURCE", 36, 264, 140)
+    o.box("PAN / KEYS", 648, 102, 612, 226, ["pan", "panamt", "klo", "khi"]); o.field("dest", "OUTPUT", 664, 146, 140); o.field("pansrc", "PAN SOURCE", 664, 264, 140)
+    for i, (a, b, c, d) in enumerate((("vol", "VOLUME", "pan", "PAN"), ("vamt", "MOD AMT", "panamt", "MOD AMT"), ("kscale", "KEY SCALE", "klo", "LOW KEY"), ("vthr", "VEL THRESH", "khi", "HIGH KEY"))): o.knob(a, b, 246 + i * 107, 220); o.knob(c, d, 874 + i * 107, 220)
+    o.env(3, 20, 354, 700, 260); o.response(3, 736, 354, 364, 260); o.box("VOICE", 1116, 354, 144, 260); o.field("prio", "PRIORITY", 1128, 398, 120); o.caption("PRE-GAIN", 1188, 488); o.keys("gain", ["OFF", "ON"], 1128, 502, 57, 50, 2, 6)
+    m = Edit("e_mod", "MOD"); m.box("LFO", 20, 102, 1240, 226, ["lrate", "lramt", "ldepth", "ldelay"]); [m.knob(a, b, 104 + i * 140, 220) for i, (a, b) in enumerate((("lrate", "RATE"), ("lramt", "RATE MOD"), ("ldepth", "DEPTH"), ("ldelay", "DELAY")))]
+    m.field("lrsrc", "RATE SOURCE", 640, 154, 280); m.field("ldsrc", "DEPTH SOURCE", 640, 252, 280); m.field("lshape", "SHAPE", 950, 154, 280); m.caption("RESTART", 1090, 241); m.keys("lreset", ["OFF", "ON"], 950, 252, 137, 50, 2, 6)
+    m.response(1, 20, 354, 612, 260, True); m.box("MIXER / NOISE", 648, 354, 612, 260, ["noise"]); m.field("mix1", "SOURCE 1", 668, 420, 220); m.field("mix2", "SOURCE 2", 668, 510, 220); m.field("mscale", "SOURCE 2 SCALE", 906, 420, 180); m.field("mshape", "SHAPE", 906, 510, 180); m.knob("noise", "NOISE RATE", 1178, 474)
+    x = Edit("e_effects", "EFFECTS"); x.box("EFFECT", 20, 102, 612, 226, ["fx1", "fx2"]); x.field("fxtype", "TYPE", 40, 200, 300); x.knob("fx1", "FX1 MIX", 430, 220); x.knob("fx2", "FX2 MIX", 554, 220)
+    for i in range(E.SLOTS):
+        st = big(130, 20 * 22, (0, 0, 0, 0))
+        for t, pg in enumerate(E.FX):
+            if i < len(pg): st[1].text((65 * S, (t * 20 + 10) * S), pg[i][0], font=font(14), fill=INK, anchor="mm")
+        save(st[0], "fxcap_%d.png" % i); g = i // 4
+        x.knob("k_%d" % i, "", (724 if g != 1 else 96) + i % 4 * 142, (220 if g == 0 else 480), [ranged(i + 1, E.SLOTS, "fxcount", E.SLOTS + 1)], "fxcap_%d.png" % i)
+    x.box("MAIN", 648, 102, 612, 226, ["k_0", "k_1", "k_2", "k_3"]); x.box("DETAIL", 20, 354, 612, 260, ["k_4", "k_5", "k_6", "k_7"]); x.box("EXTRA", 648, 354, 612, 260, ["k_8", "k_9"])
+    return [p, w, f, o, m, x]
 
 def main():
     if os.path.isdir(OUT): shutil.rmtree(OUT)
-    os.makedirs(OUT); cells()
+    os.makedirs(OUT); cells(); cells("vfds", 21, 32); knob_strip("knob", False); knob_strip("knobbi", True)
     im, d = big(30, 20, (0, 0, 0, 0))
     for i, c in enumerate(((74, 26, 24), RED)): d.rounded_rectangle([S, (i * 10 + 1) * S, 29 * S, (i * 10 + 8) * S], 2 * S, fill=c)
     save(im, "lamp.png")
@@ -93,12 +244,12 @@ def main():
         strip.paste(im.resize((340, 56), Image.LANCZOS), (0, 56 * f))
     strip.save(OUT + "/slider.png", optimize=True)
 
-    p = Page("play"); p.grid([(52, "CART"), (53, "SOUNDS"), (54, "PRESETS"), (55, "0"), (56, "1"), (57, "2"), (46, "3"), (47, "4"), (48, "5"), (49, "6"), (35, "7"), (34, "8"), (25, "9")], 20, 254, 88, 70, 8, 0, 13)
+    p = Page("panel"); p.grid([(52, "CART"), (53, "SOUNDS"), (54, "PRESETS"), (55, "0"), (56, "1"), (57, "2"), (46, "3"), (47, "4"), (48, "5"), (49, "6"), (35, "7"), (34, "8"), (25, "9")], 20, 254, 88, 70, 8, 0, 13)
     p.text("PERFORMANCE", 20, 350, 16, "lm")
     p.grid([(36, "VOLUME"), (37, "PAN"), (38, "TIMBRE"), (39, "KEY ZONE"), (40, "TRANSPOSE"), (41, "RELEASE")], 20, 366, 132, 70, 8, 0, 6)
     p.grid([(26, "PATCH\nSELECT"), (27, "MIDI"), (28, "EFFECTS"), (29, "REPLACE\nPROGRAM"), (30, "MULTI A"), (31, "MULTI B")], 20, 462, 132, 70, 8, 0, 6)
     p.slider("DATA ENTRY", VALUE, 900, 372); p.grid([(63, "down"), (62, "up")], 900, 440, 166, 56, 8, 0, 2); p.slider("VOLUME", VOLUME, 900, 540)
-    e = Page("edit"); e.text("MASTER", 20, 254, 16, "lm"); e.grid([(20, "MASTER"), (21, "STORAGE"), (24, "MIDI\nCONTROL")], 20, 270, 180, 70, 0, 16, 1)
+    e = Page("panel2"); e.text("MASTER", 20, 254, 16, "lm"); e.grid([(20, "MASTER"), (21, "STORAGE"), (24, "MIDI\nCONTROL")], 20, 270, 180, 70, 0, 16, 1)
     e.text("PROGRAMMING", 240, 254, 16, "lm")
     e.grid([(10, "LFO"), (12, "ENV 1"), (14, "ENV 2"), (16, "ENV 3"), (11, "PITCH"), (13, "PITCH\nMOD"), (15, "FILTERS"), (17, "OUTPUT"), (4, "WAVE"), (6, "MOD\nMIXER"), (2, "PROGRAM\nCONTROL"), (7, "EFFECTS"), (5, "SELECT\nVOICE"), (9, "COPY"), (3, "WRITE"), (8, "COMPARE")], 240, 270, 148, 70, 8, 16, 4)
     e.slider("DATA ENTRY", VALUE, 900, 282); e.grid([(63, "down"), (62, "up")], 900, 356, 166, 70, 8, 0, 2); e.slider("VOLUME", VOLUME, 900, 480)
@@ -106,13 +257,25 @@ def main():
     ring = {"version": 1, "backgroundColour": "00000000", "outlineColour": "ff5cffd6", "backgroundInset": 0.0, "outlineThickness": 2.0}
     slider = comp([entry("focus", "Focus", ring, B(0, 0, 340, 56), when="WhenFocussed"), entry("strip", "Knob", {"version": 3, "knobType": "FilmStrip", "filmStrip": "slider.png", "numFrames": N, "invert": False, "dragOrientation": "Horizontal", "handleName": "Data"}, B(0, 0, 340, 56))],
                   [act("Mouse Down", "Q-Link"), act("Double Click", "Show Overlay", "knob overlay"), act("Enter Pressed", "Show Overlay", "knob overlay")])
-    tabs = [p.tab(0), e.tab(1)]
-    tui = {"pageData": {"version": 1, "componentDefinitions": {"version": 2, "importFiles": [], "localComponentDefinitions": [{"key": "knob overlay", "value": comp([overlay], ignore=True)}, {"key": "slider", "value": slider}]},
-                        "replacementStrings": [], "info": {"version": 1, "type": "CompleteDescription"}, "tabs": tabs}}
+    knobs = [{"key": k, "value": comp([entry("focus", "Focus", dict(ring, backgroundColour="14ffffff"), B(0, 0, KW, KH), when="WhenFocussed"), entry("strip", "Knob", {"version": 3, "knobType": "FilmStrip", "filmStrip": f, "numFrames": FRAMES, "invert": False, "dragOrientation": "Vertical", "handleName": "Data"}, B(8, 0, 84, 84)), value_label(B(0, 84, KW, 26))],
+                  [act("Mouse Down", "Q-Link"), act("Double Click", "Show Overlay", "knob overlay"), act("Enter Pressed", "Show Overlay", "knob overlay")])} for k, f in (("knob", "knob.png"), ("knob bi", "knobbi.png"))]
+    knobs.append({"key": "number", "value": comp([entry("focus", "Focus", dict(ring, backgroundColour="14ffffff"), B(0, 0, 216, 38), when="WhenFocussed"), value_label(B(4, 0, 208, 38)),
+        entry("field", "Knob", {"version": 4, "knobType": "ValueSlider", "textStyle": {"version": 1, "font": {"version": 1, "name": "Roboto", "style": "Regular", "height": 20.0}, "colour": "00000000", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "dragOrientation": "Horizontal", "handleName": "Data"}, B(0, 0, 216, 38))], [act("Mouse Down", "Q-Link")])})
+    pages = editor(); tabs = [pg.tab(i) for i, pg in enumerate(pages)] + [p.tab(6), e.tab(6, 1)]
+    strings = [{"key": "Parameter %d" % E.P(q[0]), "value": q[8]} for q in E.VOICE + E.GLOBAL if isinstance(q[8], list)] + [{"key": "Parameter %d" % E.P(k), "value": v} for k, v in (("voice", list("123456")), ("vstat", E.ONOFF), ("patch", ["0 0", "0 *", "* 0", "* *"]), ("open", [str(i) for i in range(len(E.LISTS) + 1)]), ("fxcount", [str(i) for i in range(E.SLOTS + 1)]))]
+    tui = {"pageData": {"version": 1, "componentDefinitions": {"version": 2, "importFiles": [], "localComponentDefinitions": [{"key": "knob overlay", "value": comp([overlay], ignore=True)}, {"key": "slider", "value": slider}] + knobs},
+                        "replacementStrings": strings, "info": {"version": 1, "type": "CompleteDescription"}, "tabs": tabs}}
     txt = json.dumps(tui, indent=1); assert txt.count('"version ": 1') == 1    # the MPC wants "version" twice here (2, then 1), or the whole page stays black
     open(OUT + "/TUI.json", "w").write(re.sub(r'"version": 1,(\s*)"version ": 1', r'"version": 2,\1"version": 1', txt))
     off = {"Q-Link %d" % n: -1 for n in range(1, 17)}; q = dict(off, **{"Q-Link 13": VALUE, "Q-Link 14": VOLUME})
-    json.dump({"version": 4, "info": {"version": 1, "type": "CompleteDescription"}, "Screen Mode Q-Links": {"version": 4, "map": [{"Tab": t, "SubTab": 1, "Bank Direction": "RowTopDown", "Q-Links": q} for t in (1, 2)]}, "Program Mode Q-Links": off}, open(OUT + "/Q-Links.json", "w"), indent=1)
+    maps = []
+    for t, pg in enumerate(pages):
+        m = dict(off)
+        for g, names in enumerate(pg.q):
+            for i, k in enumerate(names): m["Q-Link %d" % (13 - 4 * g + i)] = VOLUME if k == "volume" else E.P(k)
+        maps.append({"Tab": t + 1, "SubTab": 1, "Bank Direction": "RowTopDown", "Q-Links": m})
+    maps += [{"Tab": 7, "SubTab": k, "Bank Direction": "RowTopDown", "Q-Links": q} for k in (1, 2)]
+    json.dump({"version": 4, "info": {"version": 1, "type": "CompleteDescription"}, "Screen Mode Q-Links": {"version": 4, "map": maps}, "Program Mode Q-Links": off}, open(OUT + "/Q-Links.json", "w"), indent=1)
     if "--preview" in sys.argv:
         msg = "INT2   AFRIQUE    BEBOP-BASS  FRENCHORN ".ljust(40) + "     IT MONSTAH    PASSION     PIANO-HI "
         for pg in (p, e):

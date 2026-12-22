@@ -71,6 +71,8 @@ int main(int, char **v) {
 		{ Ed q; q.d(effSetChunk, 0, st.size(), st.data()); q.run(1.5); for (int k = 0; k < NV + NG; k++) bad += q.val(k) != p.val(k); check(!bad && q.text(0, 37) == p.text(0, 37), "also in a new instance"); }
 		p.ui(U_VOICE, 0, 5); p.run(.6); p.tap(15); const std::string a = p.line(0), b = p.line(1); char cut[8]; snprintf(cut, sizeof cut, "%03d", p.val(p.find("f1cut"))); p.show("the VFX's own page"); check(a.find(std::string("CUTOFF=") + cut) != std::string::npos, "the VFX's own page shows the same cutoff");
 		const std::string lab = p.label(P_EDIT + p.find("f1amt")); check(b.find("MODAMT=" + std::string(lab.size() < 3 ? lab.substr(0, 1) + "0" + lab.substr(1) : lab)) != std::string::npos, "and the same number as the knob"); printf("  knob says %s\n", lab.c_str());
+	} else if (what == "dump") {    // values for tools/preview.py: edit_test <so> dump <sound> <voice>
+		p.ui(U_BANK, atoi(v[3]) / 6, 9); p.run(.3); p.ui(U_TILE, atoi(v[3]) % 6, 6); p.run(.4); p.ui(U_VOICE, atoi(v[4]), 5); p.run(.8); FILE *f = fopen("build/values.txt", "w"); for (int i = 0; i < P_END; i++) fprintf(f, "%d\t%f\t%s\n", i, p.n(i), p.label(i).c_str()); fclose(f);
 	} else if (what == "fxdebug") {
 		for (int t : { 0, 4, 10 }) { p.edit(FX, t); for (int i = 0; i < 6; i++) { p.run(.25); printf("want %d: type %d, count %.2f (%d), knobs", t, p.val(FX), p.n(P_UI + U_FXCOUNT) * FXK, FXPAGES[t].n); for (int k = 0; k < FXK; k++) printf(" %s", p.label(P_FX + k).c_str()); puts(""); } }
 	} else if (what == "effects") {

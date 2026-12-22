@@ -29,8 +29,11 @@ If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
 
 ## Next
 1. On the Live III since 2026-12-22, plays; the user confirmed the panel shows after the skin fix (tests/skin_check.py guards the two forms MPC rejects).
-2. Editor skin like Jade / JV-880 in the VFX style: mock-ups in docs/skin-preview (tools/mock_editor.py), waiting for the user's OK on the look. How to read and write parameters: docs/EDITING.md.
-   Plan: one set of parameters for the selected voice (Q-Links are fixed per tab), written by parameter change messages, read back from the program in RAM. Drawn pick-lists, Envelope widgets.
+2. Editor (0.2.0) built and tested offline, NOT yet seen in MPC: six editor tabs + PANEL (two sub-tabs). tools/params.py = every setting once; tools/make_skin.py = the pages;
+   tools/preview.py draws them with real values (tests/edit_test <so> dump <sound> <voice>); docs/EDITING.md = how the VFX takes edits, with its quirks.
+   Edits of a sound live in the project; WRITE on the PANEL tab stores them in one of the 60 sounds of that project. Voice settings are not automatable (they follow the selected voice).
+   validate.py: the "cuts through" warnings are the pop-up lists lying over the page.
+   To check on the device: envelope dragging, pop-up lists, RangedEnabling knobs (WAVE, EFFECTS), CPU. Which patch is "0 *" and which "* 0" is assumed. version.xml uiversion must stay 0.1.0.0.
    Then the Sounds mode tile, MPC PRESET menu and favourites with the naming keyboard.
 3. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).
 Local git only, no remote. Not installed on the Force.
