@@ -29,7 +29,7 @@ If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
 
 ## Next
 1. On the Live III since 2026-12-22, plays; the user confirmed the panel shows after the skin fix (tests/skin_check.py guards the two forms MPC rejects).
-2. Editor (0.2.0) built and tested offline, NOT yet seen in MPC: six editor tabs + PANEL (two sub-tabs). tools/params.py = every setting once; tools/make_skin.py = the pages;
+2. Editor (0.2.0) on the Live III since 2026-12-22 (old 0.1.0 in /nvme/plugin-backups: tar + folder), not yet confirmed by the user: six editor tabs + PANEL (two sub-tabs). tools/params.py = every setting once; tools/make_skin.py = the pages;
    tools/preview.py draws them with real values (tests/edit_test <so> dump <sound> <voice>); docs/EDITING.md = how the VFX takes edits, with its quirks.
    Edits of a sound live in the project; WRITE on the PANEL tab stores them in one of the 60 sounds of that project. Voice settings are not automatable (they follow the selected voice).
    validate.py: the "cuts through" warnings are the pop-up lists lying over the page.
