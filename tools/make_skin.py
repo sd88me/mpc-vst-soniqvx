@@ -71,7 +71,7 @@ class Page:
     def grid(s, keys, x, y, w, h, gx, gy, cols):
         for i, (n, l) in enumerate(keys): s.key(n, l, x + i % cols * (w + gx), y + i // cols * (h + gy), w, h)
     def slider(s, label, p, x, y):
-        s.text(label, x, y - 12, 16, "lm"); s.kids.append(entry(label.lower(), "slider", {}, B(x, y, 340, 56), p, "Yes")); s.taps.append((x, y, 340, 56))
+        s.text(label, x, y - 12, 16, "lm"); s.kids.append(entry(label.lower(), "slider", {"version": 1, "handleName": "Data"}, B(x, y, 340, 56), p, "Yes")); s.taps.append((x, y, 340, 56))
     def tab(s, i):
         save(s.im, s.name + ".png")
         for a in range(len(s.taps)):
@@ -102,14 +102,15 @@ def main():
     e.text("PROGRAMMING", 240, 254, 16, "lm")
     e.grid([(10, "LFO"), (12, "ENV 1"), (14, "ENV 2"), (16, "ENV 3"), (11, "PITCH"), (13, "PITCH\nMOD"), (15, "FILTERS"), (17, "OUTPUT"), (4, "WAVE"), (6, "MOD\nMIXER"), (2, "PROGRAM\nCONTROL"), (7, "EFFECTS"), (5, "SELECT\nVOICE"), (9, "COPY"), (3, "WRITE"), (8, "COMPARE")], 240, 270, 148, 70, 8, 16, 4)
     e.slider("DATA ENTRY", VALUE, 900, 282); e.grid([(63, "down"), (62, "up")], 900, 356, 166, 70, 8, 0, 2); e.slider("VOLUME", VOLUME, 900, 480)
-    overlay = entry("overlay", "KnobOverlay", {"version": 1, "actions": [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", "handleName": "Focus Lost", "additionalData": ""}], "overlayType": "Knob With Header", "scaleType": "Linear", "polarityType": "Unipolar", "showMinusSign": True, "handleName": "Data"}, "0 0 1280 800", focus="Yes")
+    overlay = entry("overlay", "KnobOverlay", {"version": 1, "version ": 1, "actions": [{"version": 1, "onAction": "Focus Lost", "handler": "Focus Lost", "handleName": "Focus Lost", "additionalData": ""}], "overlayType": "Knob With Header", "scaleType": "Linear", "polarityType": "Unipolar", "showMinusSign": True, "handleName": "Data"}, "0 0 1280 800", focus="Yes")
     ring = {"version": 1, "backgroundColour": "00000000", "outlineColour": "ff5cffd6", "backgroundInset": 0.0, "outlineThickness": 2.0}
     slider = comp([entry("focus", "Focus", ring, B(0, 0, 340, 56), when="WhenFocussed"), entry("strip", "Knob", {"version": 3, "knobType": "FilmStrip", "filmStrip": "slider.png", "numFrames": N, "invert": False, "dragOrientation": "Horizontal", "handleName": "Data"}, B(0, 0, 340, 56))],
                   [act("Mouse Down", "Q-Link"), act("Double Click", "Show Overlay", "knob overlay"), act("Enter Pressed", "Show Overlay", "knob overlay")])
     tabs = [p.tab(0), e.tab(1)]
     tui = {"pageData": {"version": 1, "componentDefinitions": {"version": 2, "importFiles": [], "localComponentDefinitions": [{"key": "knob overlay", "value": comp([overlay], ignore=True)}, {"key": "slider", "value": slider}]},
                         "replacementStrings": [], "info": {"version": 1, "type": "CompleteDescription"}, "tabs": tabs}}
-    json.dump(tui, open(OUT + "/TUI.json", "w"), indent=1)
+    txt = json.dumps(tui, indent=1); assert txt.count('"version ": 1') == 1    # the MPC wants "version" twice here (2, then 1), or the whole page stays black
+    open(OUT + "/TUI.json", "w").write(re.sub(r'"version": 1,(\s*)"version ": 1', r'"version": 2,\1"version": 1', txt))
     off = {"Q-Link %d" % n: -1 for n in range(1, 17)}; q = dict(off, **{"Q-Link 13": VALUE, "Q-Link 14": VOLUME})
     json.dump({"version": 4, "info": {"version": 1, "type": "CompleteDescription"}, "Screen Mode Q-Links": {"version": 4, "map": [{"Tab": t, "SubTab": 1, "Bank Direction": "RowTopDown", "Q-Links": q} for t in (1, 2)]}, "Program Mode Q-Links": off}, open(OUT + "/Q-Links.json", "w"), indent=1)
     if "--preview" in sys.argv:

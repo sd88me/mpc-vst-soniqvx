@@ -33,6 +33,7 @@
          "name": "overlay",
          "type": "KnobOverlay",
          "data": {
+          "version": 2,
           "version": 1,
           "actions": [
            {
@@ -4421,7 +4422,10 @@
         "version": 1,
         "name": "data entry",
         "type": "slider",
-        "data": {}
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
        },
        "handle remapping": {
         "version": 1,
@@ -4515,7 +4519,10 @@
         "version": 1,
         "name": "volume",
         "type": "slider",
-        "data": {}
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
        },
        "handle remapping": {
         "version": 1,
@@ -8118,7 +8125,10 @@
         "version": 1,
         "name": "data entry",
         "type": "slider",
-        "data": {}
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
        },
        "handle remapping": {
         "version": 1,
@@ -8212,7 +8222,10 @@
         "version": 1,
         "name": "volume",
         "type": "slider",
-        "data": {}
+        "data": {
+         "version": 1,
+         "handleName": "Data"
+        }
        },
        "handle remapping": {
         "version": 1,
