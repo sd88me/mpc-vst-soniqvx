@@ -28,7 +28,7 @@ If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
   A suspect: the firmware clears the 2 MB echo memory when effects change (esp.h, hostWrite 0x12).
 
 ## Next
-1. Install on the Live III (it was off the network on 2026-12-22; ask before restarting MPC), put the ROMs in vfx-roms/, let the user play it.
+1. Installed on the Live III 2026-12-22 (/nvme/VST2 Plugins/sd88me - VST - VFX Beta, ROMs in vfx-roms/), MPC restarted. Not yet loaded on a track: get the user's report.
 2. VFX-style skin, Sounds mode tile, presets in the MPC's PRESET menu, favourites with the naming keyboard.
 3. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).
-Local git only, no remote. Nothing installed on any device.
+Local git only, no remote. Not installed on the Force.
