@@ -54,9 +54,9 @@ bool Machine::load(Model m, const std::string &d, std::string &err) {
 	for (size_t i = 0; i < lo.size(); i++) os[i * 2 + 1] = lo[i];
 	for (size_t i = 0; i < hi.size(); i++) os[i * 2] = hi[i];
 	osCrc = Roms::crc(os.data(), os.size());
-	for (int i = 0; i < 0x80000; i++) {    // 12-bit samples: 8 bits + a nibble
-		wave0[i] = int16_t((a[i] << 8) | ((n[i] & 0x0f) << 4));
-		wave0[i + 0x80000] = int16_t((b[i] << 8) | (n[i] & 0xf0));
+	for (int i = 0; i < 0x80000; i++) {    // 12-bit samples: 8 bits + a nibble of u16, u14's in the high half of the byte
+		wave0[i] = int16_t((a[i] << 8) | (n[i] & 0xf0));
+		wave0[i + 0x80000] = int16_t((b[i] << 8) | ((n[i] & 0x0f) << 4));
 	}
 	if (sd) for (int i = 0; i < 0x80000; i++) {
 		const auto &x = roms.f[Roms::U38], &y = roms.f[Roms::U37];
