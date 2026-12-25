@@ -1,4 +1,10 @@
-# SD-1 / VFX port: handoff (2026-12-22)
+# SD-1 / VFX port: handoff (2026-12-25)
+**Branch `tus-engine`: the engine is now The Usual Suspects' SoniqVX board (third_party/tus, GPL-3.0); the plugin and skin are unchanged.**
+`src/engine/machine.cpp` adapts it to the old Machine interface. `VFXMcu::run()` (ours) runs the CPU to the next audio sample:
+on a PC idle 14% -> 1.4% of a core, 12 notes 6% -> 3.3% (with LTO). Against SoniqVX 2.2.31, 60 sounds: median level difference 0.02 dB.
+Open: not yet run or timed on an MPC; projects saved by 0.3.0 ("SDX1" state) are not read; arm32 has no effects JIT;
+profile-guided build would need a profile from the device (PC gain was small). The notes below on otis.h / esp.h are history (main).
+
 Goal: Ensoniq VFX / SD-1 as an MPC plugin. SoniqVX (The Usual Suspects, alpha) is closed for now, so the engine is a port of MAME's (BSD-3) chips + Musashi (MIT).
 If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
 

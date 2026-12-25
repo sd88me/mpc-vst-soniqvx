@@ -1,54 +1,15 @@
-VFX Beta contains code from these projects.
+VFX Beta is free software under the GNU General Public License, version 3 or later, with NO WARRANTY. The full
+licence text is in LICENSE-GPL-3.0.txt. The source of this build is in source.tar.gz beside this file.
 
-MAME (BSD-3-Clause), ported and changed for this plugin
-  es5506.cpp: copyright Aaron Giles
-  es5510.cpp: copyright Christian Brunschen
-  esqpanel.cpp, esqvfd.cpp: copyright R. Belmont, Parduz
-The plugin's own code: copyright sd88me, same licence.
+It contains code from these projects:
+- gearmulator / SoniqVX by The Usual Suspects (GPL-3.0), https://github.com/dsp56300/gearmulator, changed for this plugin
+  (project save and restore, speed).
+- Musashi 68000 emulator by Karl Stenerud (MIT), as shipped in gearmulator.
+- asmjit by the AsmJit authors (Zlib).
+- The plugin's own code: copyright sd88me. Its front panel and ROM finder also use MAME's esqpanel / esqvfd
+  (BSD-3-Clause, copyright R. Belmont, Parduz).
+- Akai MPC plugin SDK: see LICENSE-MPC-SDK.txt in the plugin folder.
+- Lettering on the pages, as pictures only (SIL Open Font License 1.1): Titillium Web, (c) Accademia di Belle Arti di Urbino and
+  contributors; Liberation Sans, (c) Red Hat, Inc.
 
-Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
-following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
-   disclaimer.
-2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
-   disclaimer in the documentation and/or other materials provided with the distribution.
-3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
-   products derived from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
-INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
-WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-
-Musashi 68000 emulator (MIT)
-
-Copyright © 1998-2001 Karl Stenerud
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
-
-Akai MPC plugin SDK: see LICENSE-MPC-SDK.txt in the plugin folder.
-Lettering on the pages, as pictures only (SIL Open Font License 1.1): Titillium Web, (c) Accademia di Belle Arti di Urbino and contributors; Liberation Sans, (c) Red Hat, Inc.
-
-Not affiliated with or endorsed by the maker of the original instrument, or by Akai.
+Not affiliated with or endorsed by The Usual Suspects, the maker of the original instrument, or Akai.

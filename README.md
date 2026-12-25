@@ -1,7 +1,7 @@
 # VFX Beta
 
-A VFX synthesizer emulation for Akai MPC standalone (MPC OS 3.10.1 or later), as a VST2 plugin. The engine is a port of MAME's
-chip models with the Musashi 68000 core. **You need your own ROM dumps; none are included.**
+A VFX synthesizer emulation for Akai MPC standalone (MPC OS 3.10.1 or later), as a VST2 plugin. The engine is The Usual Suspects' SoniqVX
+emulation (from [gearmulator](https://github.com/dsp56300/gearmulator)), under this project's own MPC screens. **You need your own ROM dumps; none are included.**
 
 ![PLAY](docs/skin-preview/play.png)
 ![FILTER](docs/skin-preview/filter.png)
@@ -30,5 +30,6 @@ Put these in `vfx-roms/` inside the plugin folder, under any names:
 Start with [docs/HANDOFF.md](docs/HANDOFF.md); [docs/EDITING.md](docs/EDITING.md) explains how the synth takes edits.
 
 ## Licence
-BSD-3-Clause, with MAME (BSD-3-Clause) and Musashi (MIT) code: see [LICENCES.txt](LICENCES.txt). Not affiliated with the maker of
-the original instrument or with Akai.
+GPL-3.0 ([LICENSE.md](third_party/tus/LICENSE.md)), because the engine is (see [third_party/tus/VENDORED.md](third_party/tus/VENDORED.md)).
+Whoever gets the plugin must be able to get this source; the tester zip carries it. Details in [LICENCES.txt](LICENCES.txt).
+Not affiliated with The Usual Suspects, the maker of the original instrument, or Akai.

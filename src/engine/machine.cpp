@@ -75,8 +75,9 @@ void Machine::save(std::vector<uint8_t> &out) {
 	}
 }
 bool Machine::restore(const uint8_t *p, size_t n) {
-	if (!mcu || n < 20 || memcmp(p, "SDX2", 4) || get32(p + 4) != osCrc || get32(p + 8) != VFXMcu::cpu_plain_size()) return false;
+	if (n < 20 || memcmp(p, "SDX2", 4) || get32(p + 4) != osCrc || get32(p + 8) != VFXMcu::cpu_plain_size()) return false;
 	const size_t len = get32(p + 16);
+	if (!mcu) { if (images[0].empty()) return false; reset(); }
 	if (len > 1 << 20) return false;
 	std::vector<uint8_t> v; v.reserve(len);
 	for (size_t i = 20; i < n && v.size() <= len; i++) { if (p[i]) v.push_back(p[i]); else if (++i < n) v.insert(v.end(), p[i] + 1, 0); }

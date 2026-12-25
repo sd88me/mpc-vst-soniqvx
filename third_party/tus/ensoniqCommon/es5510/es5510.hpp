@@ -2,6 +2,7 @@
 
 #include "es5510_state.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -52,6 +53,7 @@ public:
 	}
 	void restored()
 	{
+		std::fill_n(m_dram.get(), es5510::DramWords, int16_t(0)); // the echo memory is not saved: silent, not stale
 		for (size_t i = 0; i < m_instr.size(); ++i)
 			m_decoded[i] = es5510::decode(m_instr[i]);
 		m_program_dirty = true;

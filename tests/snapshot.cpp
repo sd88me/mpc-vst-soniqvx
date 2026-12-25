@@ -12,7 +12,7 @@ int main(int, char **v) {
 	const bool ok = b->restore(s.data(), s.size()) && a->restore(s.data(), s.size());
 	bool eq = true; int peak = 0; std::string page = a->panel.text[0];
 	for (auto *m : { a, b }) note(*m, 0x90, 67);
-	auto x = run(*a, 40000), y = run(*b, 40000); eq &= x == y; for (int q : x) peak = std::max(peak, abs(q));
+	auto x = run(*a, 40000), y = run(*b, 40000); eq &= x == y; { size_t i = 0; while (i < x.size() && x[i] == y[i]) i++; if (i < x.size()) printf("first difference at sample %zu of %zu: %d / %d\n", i / 2, x.size() / 2, x[i], y[i]); } for (int q : x) peak = std::max(peak, abs(q));
 	for (auto *m : { a, b }) { press(*m, 57); press(*m, 42); note(*m, 0x90, 50); }
 	x = run(*a, 40000); y = run(*b, 40000); eq &= x == y && !memcmp(a->panel.text, b->panel.text, sizeof a->panel.text);
 	auto bad = s; bad[bad.size() / 2] ^= 1; const bool rej = !b->restore(bad.data(), bad.size()) && !b->restore(s.data(), s.size() - 9) && !b->restore(s.data(), 10);
