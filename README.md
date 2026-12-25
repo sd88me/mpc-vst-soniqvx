@@ -14,8 +14,12 @@ This is an unofficial port by sd88me.
 - Test version. 0.4.0 has not been run inside MPC yet; its engine's speed test ran on an MPC Live III. Projects saved with 0.3.0
   keep their favourites, but not their edits.
 
+## Install
+Download the zip from [Releases](https://github.com/sd88me/mpc-vst-sd1/releases) and follow `INSTALL.txt` inside it. In short: copy the plugin
+folder into `VST2 Plugins` on a drive, add your ROMs, turn on External Plugin Support and restart the MPC.
+
 ## ROMs
-Put these in `vfx-roms/` inside the plugin folder, under any names:
+Put these in `vfx-roms/` inside the plugin folder, under any names (no ROMs are provided here, so please don't ask for them):
 
 | What | Size | CRC-32 |
 | --- | --- | --- |

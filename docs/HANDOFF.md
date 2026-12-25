@@ -62,3 +62,7 @@ After touching the engine also run `./build.sh x86` and multi, snapshot, esp_tes
    ROMs are never put in a shared pack (the user asked; declined). Offered instead: a ROM checker script for testers, not built.
 4. Not compared with SoniqVX or real hardware yet. MAME marks these machines "imperfect sound". SD-1 mode has never run (u37, u38 missing).
 Local git only, no remote. Not installed on the Force.
+
+## 2026-12-26: published
+Public repo github.com/sd88me/mpc-vst-sd1 (branch main = local tus-engine), pre-release v0.4.0 with the tester zip. 0.4.0 installed on the Live III
+(0.3.0 backed up in /nvme/plugin-backups/vfxbeta-0.3.0-20261226.tar); not yet opened on a track.

@@ -8,6 +8,7 @@ It contains code from these projects:
 - asmjit by the AsmJit authors (Zlib).
 - The plugin's own code: copyright sd88me. Its front panel and ROM finder also use MAME's esqpanel / esqvfd
   (BSD-3-Clause, copyright R. Belmont, Parduz).
+- docs/mame-ref holds unchanged MAME source files kept for reference, each under the licence in its header (BSD-3-Clause).
 - The SoniqVX logo on the PLAY page is from gearmulator's SoniqVX skin (GPL-3.0); the look of the pages follows that
   skin. The name and logo are The Usual Suspects'. This is an unofficial port.
 - The SD88ME mark and sigil: sd88me.
