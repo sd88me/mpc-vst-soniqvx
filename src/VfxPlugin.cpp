@@ -33,7 +33,7 @@ constexpr float kValueDefault = 819.f / 1023;    // where the engine's slider st
 
 mpc::PluginInfo makeInfo() {
 	mpc::PluginInfo i; i.name = VFX_NAME; i.vendor = "sd88me"; static_assert(sizeof VFX_UID == 5, "four characters");
-	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 30; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
+	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 40; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
 	return i;
 }
 // <plugin folder>/VST/x.so -> <plugin folder>/vfx-roms
@@ -83,6 +83,7 @@ public:
 		add(mpc::intParam("favnow", "Favourite", 0, FAV_ERROR, 0), false); add(mpc::choiceParam("kb_open", "Keyboard", { "OFF", "ON" }), false);
 		for (int i = 0; i < 11; i++) { snprintf(id, sizeof id, "n%d", i); snprintf(name, sizeof name, "Name %d", i + 1); add(mpc::intParam(id, name, 0, 127, 0), false); }
 		for (int i = 0; i < NKEYS; i++) { snprintf(id, sizeof id, "key%d", i); snprintf(name, sizeof name, "Key %d", i + 1); add(mpc::boolParam(id, name, false), false); }
+		for (int v = 0; v < 6; v++) { snprintf(id, sizeof id, "vw%d", v + 1); snprintf(name, sizeof name, "Voice %d Wave", v + 1); const Edit &e = EDITS[E_WAVE]; add(mpc::choiceParam(id, name, std::vector<std::string>(OPTIONS[e.options], OPTIONS[e.options] + e.hi + 1)), false); }
 		favs_.open(favFile()); addProgram("Current Sound", {}); for (int i = 0; i < FAVS; i++) { addProgram("--", {}); programs_.back().name.reserve(32); }
 		namePrograms();
 		for (auto &k : keys_) k = -1;
@@ -106,6 +107,7 @@ public:
 
 	void parameterChanged(int i, float v) override {
 		if (i == P_VALUE || i == P_VOLUME) { slider_[i] = int(v / 100 * 1023 + .5f) << 6; return; }
+		if (i >= P_VWAVE) return;    // shown only
 		if (i >= P_FAV) { if (!t_telling) tapped(i, v >= .5f); return; }
 		if (i < P_BUTTON || (i >= P_CELL && i < P_EDIT) || i >= P_TEXT || t_telling) return;
 		if (i >= P_EDIT) { edited(i, v); return; }
@@ -119,7 +121,7 @@ public:
 		if (i == P_FAV + 2) {
 			const int n = int(std::lround(v)); out = n == FAV_FULL ? "ALL 64 IN USE" : n == FAV_ERROR ? "CAN'T SAVE" : n ? std::to_string(n) + "  " + favs_.name(n - 1) : "NONE"; return true;
 		}
-		if (i == P_FAV + 3) return false;
+		if (i == P_FAV + 3 || i >= P_VWAVE) return false;
 		if (i < P_EDIT || i >= P_TEXT) { out.clear(); return true; }
 		const int k = i - P_EDIT; const Edit *e = def(k, fxType_);
 		if (!e) { out.clear(); return true; }
@@ -181,7 +183,7 @@ private:
 	std::atomic<double> touched_[P_END - P_EDIT];     // when the MPC last moved it: no read-back under a finger
 	std::atomic<uint8_t> txt_[NTEXT];
 	std::atomic<int> voice_{ 0 }, patch_{ 0 }, fxType_{ 0 }, bank_{ 0 }, number_{ 0 }, select_{ -1 }, step_{ 0 }, cc_[3], voices_{ 0 }, oct_{ 0 }, semi_{ 0 }, perf_{ -1 };
-	std::atomic<int> level_[2] = { { 64 }, { 64 } }; std::atomic<bool> close_{ false }; std::atomic<int> tapped_[2] = { { 0 }, { 0 } };
+	std::atomic<int> vwave_[6] = {}; std::atomic<int> level_[2] = { { 64 }, { 64 } }; std::atomic<bool> close_{ false }; std::atomic<int> tapped_[2] = { { 0 }, { 0 } };
 	int sent_[NW] = {}, tries_[NW] = {}, turn_ = 0, last_[NW] = {}, lastNumber_ = -1; int64_t retry_[NW] = {}, clock_ = 0, quiet_ = 0, readAt_ = 0;
 
 	static const Edit *def(int k, int fx) {
@@ -305,6 +307,7 @@ private:
 			last_[k] = v;
 		}
 		fxType_ = fx; voices_ = mask;
+		for (int v = 0; v < 6; v++) vwave_[v] = mpc::clamp(int(m.rd8(p + 2 * (v * 83 + 74))), 0, 108);
 		int number = m.ram[R_NUMBER];    // 255 once the sound is edited: keep the number, or find it by name in a project just opened
 		if (number >= 60) { number = lastNumber_; if (now || number < 0) { number = 0; for (int n = 59; n > 0; n--) { bool same = true; for (int i = 498; i < 509 && same; i++) same = m.ram[0x3c8 + 1060 * (n % 30) + n / 30 + 2 * i] == m.rd8(p + 2 * i); if (same) number = n; } } }
 		if (number != lastNumber_) { lastNumber_ = number; bank_ = number / 6; perf_ = m.rd8(p + 2 * 517) & 127; }
@@ -327,7 +330,7 @@ private:
 		const int fx = fxType_; static_assert(P_FX == P_EDIT + NV + NG, "order");
 		if (fx != shownFx_) { shownFx_ = fx; for (int k = NV + NG; k < NE; k++) touched_[k] = 0; again_ = true; }
 		for (int k = 0; k < NE; k++) { if (want_[k] >= 0) continue; const Edit *e = def(k, fx); put(P_EDIT + k, !e ? 0 : k < NV + NG ? int(val_[k]) : toKnob(*e, val_[k])); }
-		for (int v = 0; v < 6; v++) put(P_UI + U_VON1 + v, voices_ >> v & 1);
+		for (int v = 0; v < 6; v++) { put(P_UI + U_VON1 + v, voices_ >> v & 1); put(P_VWAVE + v, int(vwave_[v])); }
 		if (want_[VSTAT] < 0) put(P_UI + U_VSTAT, voices_ >> voice_ & 1);
 		put(P_UI + U_BANK, bank_); { const int n = number_ - bank_ * 6; if (select_ < 0) put(P_UI + U_TILE, n >= 0 && n < 6 ? n : 6); }
 		{ const int q = perf_.exchange(-1); if (q >= 0) { level_[0] = q; level_[1] = 64; tell(P_UI + U_TIMBRE, q); tell(P_UI + U_RELEASE, 64); } }

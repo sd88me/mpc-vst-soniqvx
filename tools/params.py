@@ -64,12 +64,13 @@ UIP = ["voice", "von1", "von2", "von3", "von4", "von5", "von6", "vstat", "bank",
 TEXT = UI + len(UIP); T_SOUND, T_VOICE, T_WAVE, T_TILES = 0, 16, 28, 37; NTEXT = T_TILES + 66
 # favourites and the naming keyboard: +FAV, -FAV, the favourite in use, keyboard open, 11 cells for the name, 40 keys
 FAV = TEXT + NTEXT; FAVP = ["fav_add", "fav_del", "favnow", "kb_open"]; KBNAME = FAV + len(FAVP); KEYS = KBNAME + 11
-KEYCAPS = list("1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM") + ["SPACE", "DELETE", "SAVE"]; COUNT = KEYS + len(KEYCAPS); FAVS = 64
+KEYCAPS = list("1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM") + ["SPACE", "DELETE", "SAVE"]; VWAVE = KEYS + len(KEYCAPS); COUNT = VWAVE + 6; FAVS = 64    # then the six voices' wave names
 def P(i):
     for k, e in enumerate(VOICE + GLOBAL):
         if e[0] == i: return EDIT + k
     if i in FAVP: return FAV + FAVP.index(i)
     if i.startswith("key_"): return KEYS + int(i[4:])
+    if i.startswith("vw"): return VWAVE + int(i[2:])
     return FXKNOB + int(i[2:]) if i.startswith("k_") else UI + UIP.index(i)
 def options(i):
     for e in VOICE + GLOBAL:
@@ -90,7 +91,7 @@ def main():
     q = lambda l: "{ " + ", ".join('"%s"' % x for x in l) + " }"
     h = ["// Written by tools/params.py: do not edit.", "#pragma once", "#include <cstdint>", "enum { D_U, D_U7, D_S, D_HI, D_LO, D_BIT0, D_BIT4, D_BIT5, D_BIT7, D_OCT, D_SEMI, D_KLO, D_KHI };", "enum { F_RAW, F_LEVEL, F_AMOUNT, F_SIGNED, F_ZONE, F_NOTE, F_NIBBLE, F_DOUBLE, F_OPTIONS };",
          "struct Edit { const char *id, *name; int lo, hi, page, slot, byte, stored, shown, options; };", "struct FxPage { int n; Edit e[%d]; };" % SLOTS,
-         "enum { P_EDIT = %d, NV = %d, NG = %d, P_FX = %d, FXK = %d, P_UI = %d, P_TEXT = %d, NTEXT = %d, P_FAV = %d, P_KBNAME = %d, P_KEYS = %d, NKEYS = %d, FAVS = %d, P_END = %d };" % (EDIT, NV, NG, FXKNOB, SLOTS, UI, TEXT, NTEXT, FAV, KBNAME, KEYS, len(KEYCAPS), FAVS, COUNT), "static const char KEYCAPS[] = \"%s\";" % "".join(k for k in KEYCAPS if len(k) == 1),
+         "enum { P_EDIT = %d, NV = %d, NG = %d, P_FX = %d, FXK = %d, P_UI = %d, P_TEXT = %d, NTEXT = %d, P_FAV = %d, P_KBNAME = %d, P_KEYS = %d, NKEYS = %d, FAVS = %d, P_VWAVE = %d, P_END = %d };" % (EDIT, NV, NG, FXKNOB, SLOTS, UI, TEXT, NTEXT, FAV, KBNAME, KEYS, len(KEYCAPS), FAVS, VWAVE, COUNT), "static const char KEYCAPS[] = \"%s\";" % "".join(k for k in KEYCAPS if len(k) == 1),
          "enum { %s, UI_COUNT };" % ", ".join("U_" + u.upper() for u in UIP), "enum { E_WAVE = %d, E_CLASS = %d, E_OCT = %d, E_SEMI = %d, E_FXTYPE = NV + %d };" % ([e[0] for e in VOICE].index("wave"), 0, [e[0] for e in VOICE].index("oct"), [e[0] for e in VOICE].index("semi"), [e[0] for e in GLOBAL].index("fxtype")),
          "static const int LISTS = %d;" % len(LISTS), "static const uint8_t SHOWN[128] = { %s };" % ", ".join(map(str, SCALE)), "static const Edit EDITS[NV + NG] = {"] + v + g + ["};", "static const FxPage FXPAGES[%d] = {" % len(FX)] + fx + ["};"]
     h += ["static const char *const OPT%d[] = %s;" % (i, q(o)) for i, o in enumerate(sets)] + ["static const char *const *const OPTIONS[] = { %s };" % ", ".join("OPT%d" % i for i in range(len(sets))), ""]

@@ -8,7 +8,8 @@ from math import cos, sin, radians
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + "/skins"
 VALUE, VOLUME, BUTTON, CELL, LAMP = 0, 1, 2, 66, 146
 W, H, S = 1280, 628, 3
-BODY, KEY, EDGE, INK, GLASS, VFD, RED = (38, 40, 44), (62, 65, 71), (92, 96, 104), (226, 228, 230), (6, 14, 16), (92, 255, 214), (255, 58, 44)
+BODY, KEY, EDGE, INK, GLASS, VFD, RED = (27, 28, 29), (50, 52, 55), (62, 66, 70), (222, 222, 220), (5, 9, 10), (92, 255, 214), (255, 62, 48)
+PLATE, CYAN, ON, BRAND = (36, 37, 38), (92, 184, 196), (88, 94, 100), (33, 35, 44)    # the look follows the SoniqVX skin
 CW, CH, X0, ROWS = 30, 46, 40, (70, 122)
 SOFT = [(58, 90, 8), (42, 490, 8), (43, 890, 8), (50, 90, 184), (44, 490, 184), (45, 890, 184)]    # button, x, y
 LAMP_OF = {52: 15, 53: 13, 54: 7, 55: 14, 56: 6, 57: 4, 46: 12, 47: 3, 48: 11, 49: 2, 35: 10, 34: 1, 25: 9, 8: 5, 30: 0, 31: 8}
@@ -18,6 +19,13 @@ def B(x, y, w, h): return "%d %d %d %d" % (x, y, w, h)
 def big(w, h, c): im = Image.new("RGBA", (w * S, h * S), c); return im, ImageDraw.Draw(im)
 def save(im, name): im.resize((im.width // S, im.height // S), Image.LANCZOS).save(OUT + "/" + name, optimize=True); return name
 
+def nice(t): return " ".join(w if w in ("LFO", "HF", "LF", "FX1", "FX2") else w.capitalize() for w in t.split(" "))
+def slant(im, cx, cy, t, px, c=INK):
+    """a slanted label, centred on cx, cy (im is drawn at S times)"""
+    f = font(px); l, top, r, b = f.getbbox(t); w, h = r + px * S, b + 6 * S
+    g = Image.new("L", (w, h), 0); ImageDraw.Draw(g).text((px * S // 4, 0), t, font=f, fill=255)
+    g = g.transform((w, h), Image.AFFINE, (1, .2, -.12 * h, 0, 1, 0), Image.BICUBIC)
+    im.paste(Image.new("RGBA", (w, h), c + (255,)), (int(cx * S - w // 2), int(cy * S - (top + b) / 2)), g)
 def segments():
     t = open(ROOT + "/docs/mame-ref/esqvfd.cpp").read(); v = [int(x, 16) for x in re.findall(r"^\t0x([0-9a-f]{4}),", t, re.M)[:64]]
     assert len(v) == 64, len(v); extra = {"!": 1 << 3 | 1 << 12, "%": 0x90 | 1, "&": 0xc227 & ~2 | 1 << 11, ",": 1 << 4, ":": 1 << 12 | 1 << 3, ";": 1 << 4 | 1 << 3, "?": 1 << 2 | 1 << 1 | 1 << 14 | 1 << 10}
@@ -96,7 +104,7 @@ def knob_strip(name, bi):
     for f in range(FRAMES):
         im, d = big(84, 84, (0, 0, 0, 0)); c, R, a = 42, 30, 135 + 270 * f / (FRAMES - 1); m = 270 if bi else 135
         ring = [(c - R - 8) * S, (c - R - 8) * S, (c + R + 8) * S, (c + R + 8) * S]; d.arc(ring, 135, 405, fill=(58, 62, 68), width=4 * S)
-        if abs(a - m) > 2.5: d.arc(ring, min(a, m), max(a, m), fill=VFD, width=4 * S)
+        if abs(a - m) > 2.5: d.arc(ring, min(a, m), max(a, m), fill=CYAN, width=4 * S)
         d.ellipse([(c - R) * S, (c - R + 3) * S, (c + R) * S, (c + R + 3) * S], fill=(14, 15, 16))
         for i in range(R): g = 78 - i if i < 3 else 52 + i // 3; d.ellipse([(c - R + i) * S, (c - R + i) * S, (c + R - i) * S, (c + R - i) * S], fill=(g, g, g + 3))
         t = radians(a); d.line([(c + 12 * cos(t)) * S, (c + 12 * sin(t)) * S, (c + 27 * cos(t)) * S, (c + 27 * sin(t)) * S], fill=INK, width=4 * S)
@@ -108,20 +116,35 @@ def art(name, w, h, draw):
     return name
 def slugged(t): return re.sub(r"\W+", "_", t.replace("+", "p").replace("*", "s").replace(".", "d")).strip("_").lower() or "blank"
 def box_key(d, w, h, on, label, px, lamp=False):
-    d.rounded_rectangle([S, 3 * S, w * S - S, h * S - S], 5 * S, fill=(18, 19, 21)); d.rounded_rectangle([S, S, w * S - S, (h - 3) * S], 5 * S, fill=(112, 118, 128) if on else (64, 67, 73), outline=(150, 156, 166) if on else EDGE, width=S)
+    d.rectangle([S, S, w * S - S, h * S - S], fill=ON if on else KEY)
+    if on and not lamp: d.rectangle([8 * S, 3 * S, (w - 8) * S, 6 * S], fill=CYAN)
     f = font(px)
     while f.getlength(label) > (w - 8) * S: px -= .5; f = font(px)
-    d.text((w * S / 2, ((h - 3) / 2 + (7 if lamp else 0)) * S), label, font=f, fill=INK, anchor="mm")
+    d.text((w * S / 2, (h / 2 + (7 if lamp else 1)) * S), label, font=f, fill=INK, anchor="mm")
 
 class Edit:
     """One editor page. Coordinates are the page's own (the MPC's bar above it is not counted)."""
-    def __init__(s, name, title):
-        s.name, s.title, s.groups, s.q, s.lists, s.taps, s.whens = name, title, [], [], [], [], []
-        s.im, s.d = big(W, H, BODY + (255,)); s.kids = [entry("panel", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": name + ".png"}, B(0, 0, W, H))]
-        for y in range(H * S): k = 1.12 - .22 * y / (H * S); s.d.line([0, y, W * S, y], fill=(int(34 * k), int(36 * k), int(40 * k)))
-        s.d.rounded_rectangle([20 * S, 12 * S, 720 * S, 76 * S], 4 * S, fill=GLASS, outline=(14, 15, 17), width=3 * S)
-        s.cells(E.T_SOUND, 16, 36, 28); s.cells(E.T_VOICE, 12, 442, 28); s.text("VOICE", 742, 20, 14, "lm", (150, 155, 162))
-        for i in range(6): s.key("voice", str(i + 1), 742 + i * 86, 32, 80, 44, i, 6, lamp="von%d" % (i + 1))
+    def __init__(s, name, title, top=10, dy=8):
+        s.name, s.title, s.groups, s.q, s.lists, s.taps, s.panels = name, title, [], [], [], [], []
+        s.base, s.bd = big(W, H, BODY + (255,)); s.kids = [entry("panel", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": name + ".png"}, B(0, 0, W, H))]
+        s.im, s.d = s.base, s.bd; s.header(top)
+        s.fixed, s.ftaps, s.dy = len(s.kids), len(s.taps), dy
+        s.im, s.d = big(W, H, (0, 0, 0, 0))    # the page's own drawing, laid over the panels
+    def header(s, y):
+        """the sound and voice on the display's own letters, then the six voices with their wave names"""
+        s.d.rectangle([10 * S, y * S, 510 * S, (y + 80) * S], fill=GLASS, outline=EDGE, width=S)
+        s.cells(E.T_SOUND, 16, 24, y + 6); s.cells(E.T_VOICE, 12, 24, y + 42)
+        def face(im, d, on):
+            d.rectangle([0, 0, 120 * S - 1, 80 * S - 1], fill=ON if on else KEY); d.rectangle([8 * S, 3 * S, 112 * S, 6 * S], fill=CYAN)
+            d.rectangle([6 * S, 40 * S, 114 * S, 72 * S], fill=CLEAR)
+        def lamp(im, d):
+            for i, c in enumerate(((78, 28, 26), RED)): d.ellipse([S, (i * 16 + 1) * S, 15 * S, (i * 16 + 15) * S], fill=c)
+        for i in range(6):
+            x = 518 + i * 126; s.d.rectangle([(x + 6) * S, (y + 40) * S, (x + 114) * S, (y + 72) * S], fill=GLASS)
+            v = value_label(B(x + 7, y + 40, 106, 32), 13); v["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P("vw%d" % i)}]; s.add(v)
+            pics = [art("voice%d_%d.png" % (i, on), 120, 80, lambda im, d: (face(im, d, on), slant(im, 44, 22, "Voice %d" % (i + 1), 17))) for on in (0, 1)]
+            s.button("voice", pics[1], pics[0], x, y, 120, 80, i, 6)
+            s.add(entry("von%d" % (i + 1), "Image", {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": art("vlamp.png", 16, 32, lamp), "numFrames": 2, "handleName": "Data"}, B(x + 96, y + 14, 16, 16), E.P("von%d" % (i + 1))))
     def text(s, t, x, y, px, a="mm", c=INK): s.d.text((x * S, y * S), t, font=font(px), fill=c, anchor=a)
     def add(s, e, tap=None, ind=None):
         s.kids.append(e)
@@ -136,37 +159,52 @@ class Edit:
     def keys(s, par, labels, x, y, w, h, cols=1, gx=6, gy=8, ind=None, px=15):
         for i, l in enumerate(labels): s.key(par, l, x + i % cols * (w + gx), y + i // cols * (h + gy), w, h, i, len(labels), px, ind=ind)
     def box(s, title, x, y, w, h, q=None):
-        s.d.rounded_rectangle([x * S, y * S, (x + w) * S, (y + h) * S], 5 * S, outline=EDGE, width=S)
-        s.d.rectangle([(x + 14) * S, (y - 3) * S, (x + 26) * S + font(15).getlength(title), (y + 3) * S], fill=(35, 37, 41)); s.text(title, x + 20, y, 15, "lm", VFD)
+        if s.dy: y, h = (96, 252) if y < 300 else (352, 272)    # the two rows of a page with the header above
+        s.panels.append((nice(title), x, y, w, h))
         if q: s.groups.append(B(x, y, w, h)); s.q.append(q)
     def caption(s, t, cx, y, ind=None):
-        if not ind: return s.text(t, cx, y, 14)
-        s.add(entry("caption", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art("c_%s.png" % slugged(t), 130, 20, lambda im, d: d.text((65 * S, 10 * S), t, font=font(14), fill=INK, anchor="mm"))}, B(cx - 65, y - 10, 130, 20), ind=ind))
+        t = nice(t)
+        if not ind: return slant(s.im, cx, y, t, 15)
+        s.add(entry("caption", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art("c_%s.png" % slugged(t), 130, 20, lambda im, d: slant(im, 65, 10, t, 15))}, B(cx - 65, y - 10, 130, 20), ind=ind))
     def knob(s, par, label, cx, cy, ind=None, strip=None):
         e = next((e for e in E.VOICE + E.GLOBAL if e[0] == par), None); bi = bool(e) and e[2] < 0
         if strip: s.add(entry("caption", "Image", {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": strip, "numFrames": 22, "handleName": "Data"}, B(cx - 65, cy - 60, 130, 20), E.P("fxtype")))
         else: s.caption(label, cx, cy - 50, ind)
         s.add(entry(par, "knob bi" if bi else "knob", {"version": 1, "handleName": "Data"}, B(cx - KW // 2, cy - 42, KW, KH), VOLUME if par == "volume" else E.P(par), "Yes", ind=ind), (cx - KW // 2, cy - 42, KW, KH), ind)
     def well(s, x, y, w): s.d.rounded_rectangle([x * S, y * S, (x + w) * S, (y + 38) * S], 3 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S)
-    def field(s, par, label, x, y, w, ind=None, h=38):
+    def field(s, par, label, x, y, w, ind=None, h=38, fh=17.0):
         """live text in a window; a tap opens its list"""
         if ind: s.add(entry("window", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": art("well_%d.png" % w, w, 38, lambda im, d: d.rounded_rectangle([0, 0, w * S - 1, 38 * S - 1], 3 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S))}, B(x, y, w, 38), ind=ind))
         elif h == 38: s.well(x, y, w)
         s.caption(label, x + w // 2, y - 11, ind)
-        if par != "wave": e = value_label(B(x + 4, y, w - 8, h)); e["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P(par)}]; e["bounds"] = entry("", "", {}, B(x + 4, y, w - 8, h), ind=ind)["bounds"]; s.add(e)
+        if par != "wave": e = value_label(B(x + 2, y, w - 4, h), fh); e["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P(par)}]; e["bounds"] = entry("", "", {}, B(x + 2, y, w - 4, h), ind=ind)["bounds"]; s.add(e)
         blank = art("blank_%dx%d.png" % (w, h), w, h, lambda im, d: d.rectangle([0, 0, w * S, h * S], fill=CLEAR)); s.lists.append(par)
         s.button("open", blank, blank, x, y, w, h, E.LISTS.index(par) + 1, len(E.LISTS) + 1, ind)
-    def env(s, n, x, y, w, h):
-        k = "e%d" % n; s.box("ENVELOPE %d" % n, x, y, w, h, [k + "t0", k + "l1", k + "t3", k + "rel"]); X, Y, Q, R = x + 14, y + 18, w - 130, h - 32
+    def graph(s, n, X, Y, Q, R):
+        k = "e%d" % n
         s.d.rounded_rectangle([X * S, Y * S, (X + Q) * S, (Y + R) * S], 3 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S)
         for i in range(1, 5): s.d.line([(X + Q * i / 5) * S, (Y + 6) * S, (X + Q * i / 5) * S, (Y + R - 6) * S], fill=(20, 44, 42), width=S)
         d = {"version": 1, "envelopeType": "Pitch", "envelopeStyle": "WithoutHeader", "envelopeName": "envelope %d" % n, "backgroundColour": "00000000", "scaleColour": "00000000", "lineColour": VFDHEX, "fillColour": "00000000", "highlightColour": "2a5cffd6", "lineWidth": 3,
              "handleWidth": 28, "handleHeight": 28, "handleShape": "Circle", "handleLineWidth": 3, "handleLineColour": VFDHEX, "handleFillColour": "ff060e10", "handleTextColour": "00000000", "handleLineWidthOnPressed": 3, "handleLineColourOnPressed": VFDHEX, "handleFillColourOnPressed": VFDHEX,
              "handleTextColourOnPressed": "00000000", "handleArrowLineColourOnPressed": VFDHEX, "handleArrowFillColourOnPressed": "ff060e10"}
         for a, b in zip(("Level1", "Delay", "Level2", "Attack", "Level3", "Decay", "Sustain", "Release", "Level5"), ("l0", "t0", "l1", "t1", "l2", "t2", "l3", "t3", "l4")): d["pitchEnvelope%sHandle" % a] = "Parameter %d" % E.P(k + b)
-        d.update({"forceHideShapeHandles": True, "forceCurveShape": 0.5, "curveType": "Quadratic"}); s.add(entry("env %d" % n, "Envelope", d, B(X + 17, Y + 17, Q - 34, R - 34), focus="Yes"), (X, Y, Q, R)); s.knob(k + "rel", "RELEASE", x + w - 58, y + 130)
+        d.update({"forceHideShapeHandles": True, "forceCurveShape": 0.5, "curveType": "Quadratic"}); s.add(entry("env %d" % n, "Envelope", d, B(X + 17, Y + 17, Q - 34, R - 34), focus="Yes"), (X, Y, Q, R))
+    def env(s, n, x, y, w, h):
+        k = "e%d" % n; s.box("Envelope %d" % n, x, y, w, h, [k + "t0", k + "l1", k + "t3", k + "rel"]); X, Y, Q, R = x + 14, y + 22, w - 130, h - 34
+        s.graph(n, X, Y, Q, R); s.knob(k + "rel", "Release", x + w - 58, y + 130)
+    def envfull(s, n, x, title):
+        """all of one envelope: its graph and every value"""
+        k = "e%d" % n; s.box(title, x, 96, 412, 528); s.groups.append(B(x, 96, 412, 528)); s.q.append([k + "t0", k + "l1", k + "t3", k + "rel"])
+        s.graph(n, x + 10, 134, 392, 188)
+        rows = [(("l0", "Initial"), ("l1", "Peak"), ("l2", "Break 1"), ("l3", "Break 2"), ("l4", "Sustain")), (("t0", "Attack"), ("t1", "Decay 1"), ("t2", "Decay 2"), ("t3", "Decay 3"), ("rel", "Release")),
+                (("kbd", "Kbd Trk"), ("vlev", "Vel Lvl"), ("vatk", "Vel Atk"), ("curve", "Curve"), ("mode", "Mode"))]
+        for r, row in enumerate(rows):
+            for c, (a, b) in enumerate(row):
+                bx, by = x + 9 + c * 79 + 2, 352 + r * 90; s.d.rectangle([bx * S, by * S, (bx + 74) * S, (by + 56) * S], fill=GLASS, outline=EDGE, width=S)
+                if a in ("curve", "mode"): s.field(k + a, b, bx, by, 74, h=56, fh=12.0)
+                else: s.caption(b, bx + 37, by - 12); s.add(entry(k + a, "cell", {"version": 1, "handleName": "Data"}, B(bx, by, 74, 56), E.P(k + a), "Yes"), (bx, by, 74, 56))
     def response(s, n, x, y, w, h, wide=False):
-        k = "e%d" % n; s.box("ENVELOPE %d RESPONSE" % n, x, y, w, h, [k + "vlev", k + "vatk", k + "kbd"])
+        k = "e%d" % n; s.box("Envelope %d Response" % n, x, y, w, h, [k + "vlev", k + "vatk", k + "kbd"])
         for i, (a, b) in enumerate((("vlev", "VEL LEVEL"), ("vatk", "VEL ATTACK"), ("kbd", "KEYBOARD"))): s.knob(k + a, b, x + 64 + i * (118 if not wide else 130), y + (78 if not wide else 120))
         if wide: s.field(k + "mode", "MODE", x + 420, y + 66, 176); s.field(k + "curve", "VEL CURVE", x + 420, y + 156, 176)
         else: s.field(k + "mode", "MODE", x + 20, y + 200, 156); s.field(k + "curve", "VEL CURVE", x + 190, y + 200, 156)
@@ -197,8 +235,18 @@ class Edit:
             for i, c in enumerate(row): s.key(k(c), c, 64 + r * 30 + i * 106, 112 + r * 92, 98, 84, px=26, ind=ind)
         s.key(k("DELETE"), "DELETE", 1124, 112, 120, 84, ind=ind); s.key(k("SPACE"), "SPACE", 896, 388, 348, 84, ind=ind)
         s.key("kb_open", "CANCEL", 64, 500, 260, 96, 0, 2, px=20, ind=ind); s.key(k("SAVE"), "SAVE", 984, 500, 260, 96, px=20, ind=ind)
+    def compose(s):
+        """panels, then the page's own layer and controls, moved down under the header"""
+        d = s.bd
+        for title, x, y, w, h in s.panels:
+            d.rectangle([x * S, y * S, (x + w) * S, (y + h) * S], fill=PLATE)
+            if title: d.text(((x + 14) * S, (y + 14) * S), title, font=font(18), fill=INK, anchor="lm"); d.rectangle([(x + 14) * S, (y + 25) * S, (x + w - 14) * S, (y + 28) * S], fill=CYAN)
+        under = [(x, y) for _, x, y, w, h in s.panels]; layer = Image.new("RGBA", s.base.size); layer.paste(s.im, (0, s.dy * S)); s.base.alpha_composite(layer)
+        for k in s.kids[s.fixed:]:
+            x, y, w, h = map(int, k["bounds"]["bounds"].split()); k["bounds"]["bounds"] = B(x, y + s.dy, w, h)
+        s.taps[s.ftaps:] = [(x, y + s.dy, w, h, i) for x, y, w, h, i in s.taps[s.ftaps:]]
     def tab(s, i, sub=0):
-        save(s.im, s.name + ".png"); t = s.taps
+        s.compose(); save(s.base, s.name + ".png"); t = s.taps
         for a in range(len(t)):
             for b in range(a):
                 (x, y, w, h, i1), (u, v, q, r_, i2) = t[a], t[b]
@@ -207,46 +255,52 @@ class Edit:
         s.popups(); s.name == "e_play" and s.keyboard(); return {"version": 1, "tabName": s.title, "fnKeyIndex": i, "fnKeySubIndex": sub, "componentDefinition": comp(s.kids, bg="ff26282c"), "qlinkBoundsData": s.groups}
 
 def editor():
-    KN = [(0, 104), (0, 208), (0, 312)]
-    p = Edit("e_play", "PLAY"); p.box("SOUNDS", 20, 102, 800, 226)
+    p = Edit("e_play", "PLAY", top=70, dy=0)
+    p.d.rectangle([0, 0, W * S, 62 * S], fill=BRAND); p.d.rectangle([0, 59 * S, W * S, 62 * S], fill=CYAN)
+    for f, h, x, y in (("soniqvx_logo.png", 50, 24, 5), ("sd88me_row.png", 38, None, 10)):
+        a = Image.open(ROOT + "/tools/art/" + f).convert("RGBA"); a = a.resize((a.width * h * S // a.height, h * S), Image.LANCZOS); p.im.alpha_composite(a, (x * S if x is not None else 1256 * S - a.width, y * S))
+    p.box("Sounds", 10, 158, 810, 224)
     for i in range(6):
-        x, y = 36 + i % 3 * 258, 122 + i // 3 * 98; p.d.rounded_rectangle([x * S, y * S, (x + 250) * S, (y + 90) * S], 4 * S, fill=GLASS, outline=(16, 17, 19), width=2 * S); p.cells(E.T_TILES + 11 * i, 11, x + 10, y + 27)
-        pics = [art("tile_%d.png" % on, 250, 90, lambda im, d: d.rounded_rectangle([S, S, 249 * S, 89 * S], 4 * S, fill=CLEAR, outline=VFD if on else CLEAR, width=3 * S)) for on in (0, 1)]; p.button("tile", pics[1], pics[0], x, y, 250, 90, i, 7)
-    p.box("BANK", 836, 102, 424, 226); p.keys("bank", [str(i) for i in range(10)], 852, 120, 73, 58, 5, 7, 8, px=18); p.key("prev", "PREVIOUS", 852, 260, 192, 56); p.key("next", "NEXT", 1052, 260, 192, 56)
-    p.box("PERFORMANCE", 20, 354, 616, 140, ["volume", "timbre", "release", "gtime"])
-    for i, (a, b) in enumerate((("volume", "VOLUME"), ("timbre", "TIMBRE"), ("release", "RELEASE"), ("gtime", "GLIDE TIME"))): p.knob(a, b, 98 + i * 153, 424)
-    p.box("PATCH SELECT", 652, 354, 296, 140); p.keys("patch", ["0 0", "0 *", "* 0", "* *"], 666, 384, 62, 84, 4, 6, 8, px=20)
-    p.box("FAVOURITE", 964, 354, 296, 140); p.well(978, 376, 268); v = value_label(B(982, 376, 260, 38)); v["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P("favnow")}]; p.add(v)
-    p.key("fav_add", "+FAV", 978, 424, 130, 58); p.key("fav_del", "-FAV", 1116, 424, 130, 58)
-    p.box("PROGRAM", 20, 518, 1240, 98)
-    for i, (a, b) in enumerate((("bend", "BEND RANGE"), ("dmult", "DELAY MULT"), ("ptsw", "PITCH TABLE"), ("fxtype", "EFFECT"))): p.field(a, b, 40 + i * 246 + (246 if i else 0), 558, 216)
-    p.caption("RESTRIKE", 394, 547); p.well(286, 558, 216); p.add(entry("restrike", "number", {"version": 1, "handleName": "Data"}, B(286, 558, 216, 38), E.P("restrike"), "Yes"), (286, 558, 216, 38))
+        x, y = 24 + i % 3 * 264, 196 + i // 3 * 88; p.d.rectangle([x * S, y * S, (x + 254) * S, (y + 82) * S], fill=GLASS, outline=EDGE, width=S); p.cells(E.T_TILES + 11 * i, 11, x + 11, y + 25)
+        pics = [art("tile_%d.png" % on, 254, 82, lambda im, d: d.rectangle([S, S, 253 * S, 81 * S], fill=CLEAR, outline=CYAN if on else CLEAR, width=3 * S)) for on in (0, 1)]; p.button("tile", pics[1], pics[0], x, y, 254, 82, i, 7)
+    p.box("Bank", 828, 158, 442, 224); p.keys("bank", [str(i) for i in range(10)], 842, 196, 78, 50, 5, 6, 6, px=18); p.key("prev", "PREVIOUS", 842, 316, 204, 54); p.key("next", "NEXT", 1052, 316, 204, 54)
+    p.box("Performance", 10, 390, 626, 162, ["volume", "timbre", "release", "gtime"])
+    for i, (a, b) in enumerate((("volume", "Volume"), ("timbre", "Timbre"), ("release", "Release"), ("gtime", "Glide Time"))): p.knob(a, b, 90 + i * 155, 481)
+    p.box("Patch Select", 644, 390, 310, 162); p.keys("patch", ["0 0", "0 *", "* 0", "* *"], 658, 434, 66, 104, 4, 6, 8, px=20)
+    p.box("Favourite", 962, 390, 308, 162); p.d.rectangle([976 * S, 430 * S, 1256 * S, 470 * S], fill=GLASS, outline=EDGE, width=S); v = value_label(B(980, 431, 272, 38)); v["handle remapping"]["map"] = [{"key": "Data", "value": "Parameter %d" % E.P("favnow")}]; p.add(v)
+    p.key("fav_add", "+FAV", 976, 478, 136, 60); p.key("fav_del", "-FAV", 1120, 478, 136, 60)
+    p.box("", 10, 556, 1260, 70)
+    for i, (a, b) in enumerate((("bend", "Bend Range"), ("dmult", "Delay Mult"), (None, None), ("ptsw", "Pitch Table"), ("fxtype", "Effect"))):
+        if a: p.field(a, b, 28 + i * 252, 582, 216)
+    p.caption("Restrike", 640, 571); p.well(532, 582, 216); p.add(entry("restrike", "number", {"version": 1, "handleName": "Data"}, B(532, 582, 216, 38), E.P("restrike"), "Yes"), (532, 582, 216, 38))
+    en = Edit("e_env", "ENV", dy=0)
+    for n, title in enumerate(("Envelope 1  -  Pitch", "Envelope 2  -  Filter", "Envelope 3  -  Volume")): en.envfull(n + 1, 10 + n * 424, title)
     w = Edit("e_wave", "WAVE"); n = 10; w.box("WAVE", 20, 102, 860, 226, ["wstart", "wvel", "wdelay"]); w.field("wclass", "CLASS", 36, 144, 220); w.well(272, 144, 592); w.cells(E.T_WAVE, 9, 474, 147); w.field("wave", "WAVE", 272, 144, 592)
     normal, multi = [ranged(0, 6, "wclass", n)], [indexed(9, "wclass", n)]
     w.knob("wstart", "START", 340, 254, normal); w.knob("mstart", "LOOP START", 340, 254, multi); w.knob("wvel", "", 464, 254, normal); w.caption("VEL MOD", 464, 204, [ranged(0, 5, "wclass", n)]); w.caption("MOD AMT", 464, 204, [indexed(6, "wclass", n)]); w.knob("mlen", "LENGTH", 464, 254, multi); w.knob("wdelay", "DELAY", 588, 254)
     w.field("tsrc", "MOD SOURCE", 36, 246, 220, [indexed(6, "wclass", n)]); w.keys("wdir", ["FORWARD", "REVERSE"], 672, 232, 92, 52, 2, 6, ind=[ranged(0, 5, "wclass", n)]); w.keys("mdir", ["FORWARD", "REVERSE"], 672, 232, 92, 52, 2, 6, ind=multi)
-    w.box("PITCH", 896, 102, 364, 226, ["oct", "semi", "fine"]); [w.knob(a, b, 960 + i * 118, 176) for i, (a, b) in enumerate((("oct", "OCTAVE"), ("semi", "SEMITONE"), ("fine", "FINE")))]; w.field("ptable", "PITCH TABLE", 916, 278, 324)
+    w.box("PITCH", 896, 102, 364, 226, ["oct", "semi", "fine"]); [w.knob(a, b, 960 + i * 118, 176) for i, (a, b) in enumerate((("oct", "OCTAVE"), ("semi", "SEMITONE"), ("fine", "FINE")))]; w.caption("Pitch Table", 1078, 267); w.keys("ptable", ["SYSTEM", "ALL C4"], 916, 278, 159, 38, 2, 6)
     w.box("PITCH MOD", 20, 354, 440, 260, ["penv", "plfo", "pamt"]); [w.knob(a, b, 98 + i * 142, 432) for i, (a, b) in enumerate((("penv", "ENV 1"), ("plfo", "LFO"), ("pamt", "MOD AMT")))]; w.field("psrc", "MOD SOURCE", 40, 554, 190); w.field("glide", "GLIDE", 246, 554, 194); w.env(1, 476, 354, 784, 260)
     f = Edit("e_filter", "FILTER"); f.box("FILTER 1", 20, 102, 612, 226, ["f1cut", "f1kbd", "f1env", "f1amt"]); f.keys("f1poles", ["LOW PASS / 2", "LOW PASS / 3"], 36, 122, 140, 46); f.field("f1src", "MOD SOURCE", 36, 264, 140)
     f.box("FILTER 2", 648, 102, 612, 226, ["f2cut", "f2kbd", "f2env", "f2amt"]); f.keys("f2pass", ["HIGH PASS", "LOW PASS"], 664, 122, 140, 46); f.field("f2src", "MOD SOURCE", 664, 264, 140)
     for i, (a, b) in enumerate((("cut", "CUTOFF"), ("kbd", "KEYBOARD"), ("env", "ENV 2"), ("amt", "MOD AMT"))): f.knob("f1" + a, b, 246 + i * 107, 220); f.knob("f2" + a, b, 874 + i * 107, 220)
     f.env(2, 20, 354, 860, 260); f.response(2, 896, 354, 364, 260)
     o = Edit("e_output", "OUTPUT"); o.box("VOLUME", 20, 102, 612, 226, ["vol", "vamt", "kscale", "vthr"]); o.caption("THIS VOICE", 106, 124); o.keys("vstat", ["OFF", "ON"], 36, 138, 67, 50, 2, 6); o.field("vsrc", "MOD SOURCE", 36, 264, 140)
-    o.box("PAN / KEYS", 648, 102, 612, 226, ["pan", "panamt", "klo", "khi"]); o.field("dest", "OUTPUT", 664, 146, 140); o.field("pansrc", "PAN SOURCE", 664, 264, 140)
+    o.box("PAN / KEYS", 648, 102, 612, 226, ["pan", "panamt", "klo", "khi"]); o.caption("Output", 734, 135); o.keys("dest", ["DRY", "FX1", "FX2"], 664, 146, 44, 40, 3, 4); o.field("pansrc", "PAN SOURCE", 664, 264, 140)
     for i, (a, b, c, d) in enumerate((("vol", "VOLUME", "pan", "PAN"), ("vamt", "MOD AMT", "panamt", "MOD AMT"), ("kscale", "KEY SCALE", "klo", "LOW KEY"), ("vthr", "VEL THRESH", "khi", "HIGH KEY"))): o.knob(a, b, 246 + i * 107, 220); o.knob(c, d, 874 + i * 107, 220)
     o.env(3, 20, 354, 700, 260); o.response(3, 736, 354, 364, 260); o.box("VOICE", 1116, 354, 144, 260); o.field("prio", "PRIORITY", 1128, 398, 120); o.caption("PRE-GAIN", 1188, 488); o.keys("gain", ["OFF", "ON"], 1128, 502, 57, 50, 2, 6)
     m = Edit("e_mod", "MOD"); m.box("LFO", 20, 102, 1240, 226, ["lrate", "lramt", "ldepth", "ldelay"]); [m.knob(a, b, 104 + i * 140, 220) for i, (a, b) in enumerate((("lrate", "RATE"), ("lramt", "RATE MOD"), ("ldepth", "DEPTH"), ("ldelay", "DELAY")))]
-    m.field("lrsrc", "RATE SOURCE", 640, 154, 280); m.field("ldsrc", "DEPTH SOURCE", 640, 252, 280); m.field("lshape", "SHAPE", 950, 154, 280); m.caption("RESTART", 1090, 241); m.keys("lreset", ["OFF", "ON"], 950, 252, 137, 50, 2, 6)
+    m.field("lrsrc", "RATE SOURCE", 640, 154, 280); m.field("ldsrc", "DEPTH SOURCE", 640, 252, 280); m.caption("Shape", 1090, 143); m.keys("lshape", ["TRI", "SINE", "S/T", "P.SIN", "P.TRI", "SAW", "SQR"], 950, 154, 65, 32, 4, 6, 6, px=14); m.caption("RESTART", 1090, 241); m.keys("lreset", ["OFF", "ON"], 950, 252, 137, 50, 2, 6)
     m.response(1, 20, 354, 612, 260, True); m.box("MIXER / NOISE", 648, 354, 612, 260, ["noise"]); m.field("mix1", "SOURCE 1", 668, 420, 220); m.field("mix2", "SOURCE 2", 668, 510, 220); m.field("mscale", "SOURCE 2 SCALE", 906, 420, 180); m.field("mshape", "SHAPE", 906, 510, 180); m.knob("noise", "NOISE RATE", 1178, 474)
     x = Edit("e_effects", "EFFECTS"); x.box("EFFECT", 20, 102, 612, 226, ["fx1", "fx2"]); x.field("fxtype", "TYPE", 40, 200, 300); x.knob("fx1", "FX1 MIX", 430, 220); x.knob("fx2", "FX2 MIX", 554, 220)
     for i in range(E.SLOTS):
         st = big(130, 20 * 22, (0, 0, 0, 0))
         for t, pg in enumerate(E.FX):
-            if i < len(pg): st[1].text((65 * S, (t * 20 + 10) * S), pg[i][0], font=font(14), fill=INK, anchor="mm")
+            if i < len(pg): slant(st[0], 65, t * 20 + 10, nice(pg[i][0]), 15)
         save(st[0], "fxcap_%d.png" % i); g = i // 4
         x.knob("k_%d" % i, "", (724 if g != 1 else 96) + i % 4 * 142, (220 if g == 0 else 480), [ranged(i + 1, E.SLOTS, "fxcount", E.SLOTS + 1)], "fxcap_%d.png" % i)
     x.box("MAIN", 648, 102, 612, 226, ["k_0", "k_1", "k_2", "k_3"]); x.box("DETAIL", 20, 354, 612, 260, ["k_4", "k_5", "k_6", "k_7"]); x.box("EXTRA", 648, 354, 612, 260, ["k_8", "k_9"])
-    return [p, w, f, o, m, x]
+    return [p, w, en, f, o, m, x]
 
 def main():
     if os.path.isdir(OUT): shutil.rmtree(OUT)
@@ -278,8 +332,11 @@ def main():
                   [act("Mouse Down", "Q-Link"), act("Double Click", "Show Overlay", "knob overlay"), act("Enter Pressed", "Show Overlay", "knob overlay")])} for k, f in (("knob", "knob.png"), ("knob bi", "knobbi.png"))]
     knobs.append({"key": "number", "value": comp([entry("focus", "Focus", dict(ring, backgroundColour="14ffffff"), B(0, 0, 216, 38), when="WhenFocussed"), value_label(B(4, 0, 208, 38)),
         entry("field", "Knob", {"version": 4, "knobType": "ValueSlider", "textStyle": {"version": 1, "font": {"version": 1, "name": "Roboto", "style": "Regular", "height": 20.0}, "colour": "00000000", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "dragOrientation": "Horizontal", "handleName": "Data"}, B(0, 0, 216, 38))], [act("Mouse Down", "Q-Link")])})
-    pages = editor(); tabs = [pg.tab(i) for i, pg in enumerate(pages)] + [p.tab(6), e.tab(6, 1)]
-    strings = [{"key": "Parameter %d" % E.P(q[0]), "value": q[8]} for q in E.VOICE + E.GLOBAL if isinstance(q[8], list)] + [{"key": "Parameter %d" % E.P(k), "value": v} for k, v in (("voice", list("123456")), ("vstat", E.ONOFF), ("kb_open", E.ONOFF), ("patch", ["0 0", "0 *", "* 0", "* *"]), ("open", [str(i) for i in range(len(E.LISTS) + 1)]), ("fxcount", [str(i) for i in range(E.SLOTS + 1)]))]
+    knobs.append({"key": "cell", "value": comp([entry("focus", "Focus", dict(ring, backgroundColour="14ffffff"), B(0, 0, 74, 56), when="WhenFocussed"), value_label(B(2, 0, 70, 56)),
+        entry("field", "Knob", {"version": 4, "knobType": "ValueSlider", "textStyle": {"version": 1, "font": {"version": 1, "name": "Roboto", "style": "Regular", "height": 20.0}, "colour": "00000000", "justification": "horizontallyCentred verticallyCentred", "case": "Original"}, "dragOrientation": "Vertical", "handleName": "Data"}, B(0, 0, 74, 56))],
+        [act("Mouse Down", "Q-Link"), act("Double Click", "Show Overlay", "knob overlay")])})
+    pages = editor(); tabs = [pg.tab(i) for i, pg in enumerate(pages)] + [p.tab(7), e.tab(7, 1)]
+    strings = [{"key": "Parameter %d" % E.P(q[0]), "value": q[8]} for q in E.VOICE + E.GLOBAL if isinstance(q[8], list)] + [{"key": "Parameter %d" % E.P(k), "value": v} for k, v in (("voice", list("123456")), ("vstat", E.ONOFF), ("kb_open", E.ONOFF), ("patch", ["0 0", "0 *", "* 0", "* *"]), ("open", [str(i) for i in range(len(E.LISTS) + 1)]), ("fxcount", [str(i) for i in range(E.SLOTS + 1)]))] + [{"key": "Parameter %d" % E.P("vw%d" % i), "value": E.WAVES} for i in range(6)]
     tui = {"pageData": {"version": 1, "componentDefinitions": {"version": 2, "importFiles": [], "localComponentDefinitions": [{"key": "knob overlay", "value": comp([overlay], ignore=True)}, {"key": "slider", "value": slider}] + knobs},
                         "replacementStrings": strings, "info": {"version": 1, "type": "CompleteDescription"}, "tabs": tabs}}
     txt = json.dumps(tui, indent=1); assert txt.count('"version ": 1') == 1    # the MPC wants "version" twice here (2, then 1), or the whole page stays black
@@ -291,7 +348,7 @@ def main():
         for g, names in enumerate(pg.q):
             for i, k in enumerate(names): m["Q-Link %d" % (13 - 4 * g + i)] = VOLUME if k == "volume" else E.P(k)
         maps.append({"Tab": t + 1, "SubTab": 1, "Bank Direction": "RowTopDown", "Q-Links": m})
-    maps += [{"Tab": 7, "SubTab": k, "Bank Direction": "RowTopDown", "Q-Links": q} for k in (1, 2)]
+    maps += [{"Tab": 8, "SubTab": k, "Bank Direction": "RowTopDown", "Q-Links": q} for k in (1, 2)]
     json.dump({"version": 4, "info": {"version": 1, "type": "CompleteDescription"}, "Screen Mode Q-Links": {"version": 4, "map": maps}, "Program Mode Q-Links": off}, open(OUT + "/Q-Links.json", "w"), indent=1)
     if "--preview" in sys.argv:
         msg = "INT2   AFRIQUE    BEBOP-BASS  FRENCHORN ".ljust(40) + "     IT MONSTAH    PASSION     PIANO-HI "

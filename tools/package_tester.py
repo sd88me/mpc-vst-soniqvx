@@ -10,9 +10,9 @@ A VFX synthesizer emulation built on The Usual Suspects' SoniqVX. It needs your 
 ROM dumps; none are included. Please don't ask for them or share them with this zip.
 
 YOU NEED
-- An MPC with MPC OS 3.10.1 or later. Tried on an MPC Live III. Older (32-bit)
-  models have a build in here too, but it has not been run in MPC on one yet:
-  it may load the CPU heavily and click.
+- An MPC with MPC OS 3.10.1 or later. This version has not been run inside MPC
+  yet (the engine alone was speed-tested on an MPC Live III). Older (32-bit)
+  models have a build in here too: it may load the CPU heavily and click.
 - A drive the MPC can read (SD card, USB or internal).
 
 INSTALL
@@ -35,13 +35,15 @@ INSTALL
    seconds to start, like the real one.
 
 UPDATING: replace the plugin folder, but keep your "vfx-roms" folder: it holds
-your ROMs and your favourites.
+your ROMs and your favourites. Projects saved with 0.3.0 do not get their edits
+back in this version.
 REMOVING: delete the plugin folder and restart.
 
 GOOD TO KNOW
 - Switching to another sound drops unsaved edits. WRITE on the PANEL tab stores
   a sound inside that MPC project.
 - Tap PANEL again for its second page.
+- ENV shows all three envelopes: drag a number up or down, or drag the graph.
 - Voice settings follow the selected voice, so they can't be automated.
 - Effects take up to a second to load.
 - +FAV on the PLAY tab names and saves a sound; it then appears in the MPC's

@@ -8,6 +8,9 @@ It contains code from these projects:
 - asmjit by the AsmJit authors (Zlib).
 - The plugin's own code: copyright sd88me. Its front panel and ROM finder also use MAME's esqpanel / esqvfd
   (BSD-3-Clause, copyright R. Belmont, Parduz).
+- The SoniqVX logo on the PLAY page is from gearmulator's SoniqVX skin (GPL-3.0); the look of the pages follows that
+  skin. The name and logo are The Usual Suspects'. This is an unofficial port.
+- The SD88ME mark and sigil: sd88me.
 - Akai MPC plugin SDK: see LICENSE-MPC-SDK.txt in the plugin folder.
 - Lettering on the pages, as pictures only (SIL Open Font License 1.1): Titillium Web, (c) Accademia di Belle Arti di Urbino and
   contributors; Liberation Sans, (c) Red Hat, Inc.

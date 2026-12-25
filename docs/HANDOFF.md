@@ -8,6 +8,13 @@ profile-guided build would need a profile from the device (PC gain was small). T
 Goal: Ensoniq VFX / SD-1 as an MPC plugin. SoniqVX (The Usual Suspects, alpha) is closed for now, so the engine is a port of MAME's (BSD-3) chips + Musashi (MIT).
 If the SoniqVX source appears in dsp56300/gearmulator, reconsider.
 
+## 0.4.0: SoniqVX look (branch tus-engine, 2026-12-25)
+- tools/make_skin.py: header (display + six voices with wave names) on every editor page, ENV tab, brand strip on PLAY (tools/art/).
+  Panels are drawn at their final place; each page's own drawing and controls are a layer over them (`dy`).
+- Six parameters appended (vw1..vw6, P_VWAVE): the voices' wave names. PANEL moved to tab index 7.
+- Previews: `build/x86/edit_test build/so-x86/vfx.so dump 0 0 && python3 tools/preview.py` (needs VFX_ROMS).
+- Not run in MPC: eight tabs, the number boxes' drag, touch sizes on ENV, the 6 wave-name labels.
+
 ## Done
 - `src/engine/`: otis.h (ES5505), esp.h (ES5510), duart.h (68681), panel.h (display, lights, buttons), machine.cpp (wiring). MAME sources for reference in docs/mame-ref.
 - `./build.sh x86|a64|arm32` -> build/<arch>/boot; `tests/boot.cpp` header lists its script words; `tests/analyse.py` gives pitch and levels.

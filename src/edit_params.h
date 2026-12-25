@@ -5,7 +5,7 @@ enum { D_U, D_U7, D_S, D_HI, D_LO, D_BIT0, D_BIT4, D_BIT5, D_BIT7, D_OCT, D_SEMI
 enum { F_RAW, F_LEVEL, F_AMOUNT, F_SIGNED, F_ZONE, F_NOTE, F_NIBBLE, F_DOUBLE, F_OPTIONS };
 struct Edit { const char *id, *name; int lo, hi, page, slot, byte, stored, shown, options; };
 struct FxPage { int n; Edit e[10]; };
-enum { P_EDIT = 162, NV = 104, NG = 8, P_FX = 274, FXK = 10, P_UI = 284, P_TEXT = 301, NTEXT = 103, P_FAV = 404, P_KBNAME = 408, P_KEYS = 419, NKEYS = 40, FAVS = 64, P_END = 459 };
+enum { P_EDIT = 162, NV = 104, NG = 8, P_FX = 274, FXK = 10, P_UI = 284, P_TEXT = 301, NTEXT = 103, P_FAV = 404, P_KBNAME = 408, P_KEYS = 419, NKEYS = 40, FAVS = 64, P_VWAVE = 459, P_END = 465 };
 static const char KEYCAPS[] = "1234567890QWERTYUIOPASDFGHJKL-ZXCVBNM";
 enum { U_VOICE, U_VON1, U_VON2, U_VON3, U_VON4, U_VON5, U_VON6, U_VSTAT, U_BANK, U_TILE, U_PREV, U_NEXT, U_PATCH, U_TIMBRE, U_RELEASE, U_OPEN, U_FXCOUNT, UI_COUNT };
 enum { E_WAVE = 1, E_CLASS = 0, E_OCT = 12, E_SEMI = 13, E_FXTYPE = NV + 5 };

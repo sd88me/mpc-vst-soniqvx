@@ -36,5 +36,5 @@ names = [x["tabName"] for x in t["tabs"] if x["fnKeySubIndex"] == 0]; os.makedir
 for tab in t["tabs"]:
     im = Image.new("RGB", (1280, 800)); d = ImageDraw.Draw(im); draw(im, tab["componentDefinition"]["componentsData"], 0, 110)
     for x, a, b in ((18, "TRACK", "Plugin 001"), (370, "PLUGIN", "VFX Beta"), (722, "PRESET", "Default")): d.text((x, 38), a, font=font(16), fill=(150, 155, 162), anchor="lm"); d.text((x, 72), b, font=font(28), fill=(230, 230, 230), anchor="lm")
-    for i, n in enumerate(names): d.text(((i + .5) * 1280 / 7, 770), n, font=font(20), fill=(230, 230, 230), anchor="mm"); i == tab["fnKeyIndex"] and d.rectangle([(i + .5) * 1280 / 7 - 70, 740, (i + .5) * 1280 / 7 + 70, 744], fill=(230, 30, 62))
+    for i, n in enumerate(names): d.text(((i + .5) * 1280 / len(names), 770), n, font=font(20), fill=(230, 230, 230), anchor="mm"); i == tab["fnKeyIndex"] and d.rectangle([(i + .5) * 1280 / len(names) - 60, 740, (i + .5) * 1280 / len(names) + 60, 744], fill=(230, 30, 62))
     im.save(ROOT + "/docs/skin-preview/%s%s%s.png" % (tab["tabName"].lower(), tab["fnKeySubIndex"] + 1 if tab["tabName"] == "PANEL" else "", "_" + sys.argv[1] if len(sys.argv) > 1 else ""))

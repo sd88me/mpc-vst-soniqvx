@@ -3,13 +3,16 @@
 A VFX synthesizer emulation for Akai MPC standalone (MPC OS 3.10.1 or later), as a VST2 plugin. The engine is The Usual Suspects' SoniqVX
 emulation (from [gearmulator](https://github.com/dsp56300/gearmulator)), under this project's own MPC screens. **You need your own ROM dumps; none are included.**
 
-![PLAY](docs/skin-preview/play.png)
-![FILTER](docs/skin-preview/filter.png)
+This is an unofficial port by sd88me.
 
-- Tabs: PLAY, WAVE, FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
+![PLAY](docs/skin-preview/play.png)
+![ENV](docs/skin-preview/env.png)
+
+- Tabs: PLAY, WAVE, ENV (all three envelopes), FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
 - Every voice, sound and effect setting, read back from the synth's own memory. Edits are saved in the MPC project.
 - Favourites: +FAV names and saves a sound (64 at most), and it appears in the MPC's PRESET menu in every project.
-- Test version. Tried on an MPC Live III only; the 32-bit build has not been run inside MPC.
+- Test version. 0.4.0 has not been run inside MPC yet; its engine's speed test ran on an MPC Live III. Projects saved with 0.3.0
+  keep their favourites, but not their edits.
 
 ## ROMs
 Put these in `vfx-roms/` inside the plugin folder, under any names:
