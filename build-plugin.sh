@@ -7,7 +7,7 @@ T=third_party/tus; OUT="build/sd88me - VST - VFX Beta"
 one() { # name, tool prefix, flags, runner...
   local n=$1 t=$2 f=$3; shift 3; mkdir -p "build/so-$n"
   "$@" bash -euc "cd '${WD:-$PWD}'; o=build/so-$n; t=$t
-    F='-O3 $f -fPIC -fvisibility=hidden -DNDEBUG -DASMJIT_STATIC'; I='-I$T -I$T/ensoniqCommon -I$T/ensoniqCommon/es5510 -I$T/custom_chips -I$T/asmjit/src -Isrc/engine -I${SDKIN:-$SDK}/framework'
+    F='-O3 -flto=auto $f -fPIC -fvisibility=hidden -DNDEBUG -DASMJIT_STATIC'; I='-I$T -I$T/ensoniqCommon -I$T/ensoniqCommon/es5510 -I$T/custom_chips -I$T/asmjit/src -Isrc/engine -I${SDKIN:-$SDK}/framework'
     src=\$(ls $T/mc68k/*.cpp $T/mc68k/Musashi/{m68kcpu,m68kops,m68kdasm}.c $T/mc68k/Musashi/softfloat/softfloat.c $T/hardwareLib/*.cpp $T/samplerLib/*.cpp $T/soniqVx/*.cpp $T/ensoniqCommon/{*.cpp,es5510/*.cpp,esp/*.cpp} \$(find $T/asmjit/src -name '*.cpp'))
     for s in \$src; do d=\$o/\$(echo \$s | tr / _).o; [ \$d -nt \$s ] && continue
       case \$s in *.c) echo \"\${t}gcc \$F -w \$I -c \$s -o \$d\";; *) echo \"\${t}g++ \$F -std=c++20 -w \$I -c \$s -o \$d\";; esac; done | xargs -d '\\n' -r -P 4 -n 1 sh -c
