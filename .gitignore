@@ -2,3 +2,4 @@ private/
 build/
 dist/
 *.bin
+__pycache__/
