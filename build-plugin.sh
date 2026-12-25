@@ -3,14 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${MPC_SDK:-$HOME/mpc-plugin-builder-sdk-next}"; IMG=jade-builder    # Debian gcc cross compilers (scripts/Dockerfile in mpc-vst-jade)
-M=third_party/Musashi; OUT="build/sd88me - VST - VFX Beta"
-mkdir -p build/gen
-[ -f build/gen/m68kops.c ] || { cc -O1 -w -o build/gen/m68kmake $M/m68kmake.c; build/gen/m68kmake build/gen $M/m68k_in.c >/dev/null; }
+T=third_party/tus; OUT="build/sd88me - VST - VFX Beta"
 one() { # name, tool prefix, flags, runner...
   local n=$1 t=$2 f=$3; shift 3; mkdir -p "build/so-$n"
-  "$@" bash -euc "cd '${WD:-$PWD}'; o=build/so-$n; F='-O2 $f -fPIC -fvisibility=hidden -DNDEBUG'; I='-I$M -Ibuild/gen -Isrc/engine -I${SDKIN:-$SDK}/framework'
-    for s in $M/m68kcpu.c build/gen/m68kops.c $M/softfloat/softfloat.c src/engine/m68kstate.c; do ${t}gcc \$F -w \$I '-DMUSASHI_CNF=\"m68kconf_sd1.h\"' -c \$s -o \$o/\$(basename \$s .c).o; done
-    ${t}g++ \$F -std=c++17 -Wall -Wextra \$I '-DMUSASHI_CNF=\"m68kconf_sd1.h\"' -shared -static-libstdc++ -static-libgcc -Wl,--version-script=${SDKIN:-$SDK}/tools/exports.map -Wl,-z,defs -s src/VfxPlugin.cpp src/engine/machine.cpp \$o/*.o -o \$o/vfx.so -lm -ldl -pthread"
+  "$@" bash -euc "cd '${WD:-$PWD}'; o=build/so-$n; t=$t
+    F='-O3 $f -fPIC -fvisibility=hidden -DNDEBUG -DASMJIT_STATIC'; I='-I$T -I$T/ensoniqCommon -I$T/ensoniqCommon/es5510 -I$T/custom_chips -I$T/asmjit/src -Isrc/engine -I${SDKIN:-$SDK}/framework'
+    src=\$(ls $T/mc68k/*.cpp $T/mc68k/Musashi/{m68kcpu,m68kops,m68kdasm}.c $T/mc68k/Musashi/softfloat/softfloat.c $T/hardwareLib/*.cpp $T/samplerLib/*.cpp $T/soniqVx/*.cpp $T/ensoniqCommon/{*.cpp,es5510/*.cpp,esp/*.cpp} \$(find $T/asmjit/src -name '*.cpp'))
+    for s in \$src; do d=\$o/\$(echo \$s | tr / _).o; [ \$d -nt \$s ] && continue
+      case \$s in *.c) echo \"\${t}gcc \$F -w \$I -c \$s -o \$d\";; *) echo \"\${t}g++ \$F -std=c++20 -w \$I -c \$s -o \$d\";; esac; done | xargs -d '\\n' -r -P 4 -n 1 sh -c
+    \${t}g++ \$F -std=c++20 -Wall -Wextra \$I -shared -static-libstdc++ -static-libgcc -Wl,--version-script=${SDKIN:-$SDK}/tools/exports.map -Wl,-z,defs -s src/VfxPlugin.cpp src/engine/machine.cpp \$o/*.o -o \$o/vfx.so -lm -ldl -pthread"
 }
 D="docker run --rm -u $(id -u):$(id -g) -v $PWD:/b -v $SDK:/sdk:ro $IMG"
 rm -f build/so-*/vfx.so

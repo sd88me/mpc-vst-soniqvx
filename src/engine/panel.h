@@ -16,7 +16,9 @@ public:
 	void reset() { tx.clear(); clear(); memset(light, 0, sizeof light); cal = lgt = false; cur = 0; sx = sy = 0; last = 0; }
 	void button(int n, bool down) { tx.push((down ? 0x80 : 0) | (n & 0x3f)); tx.push(0); }
 
+	void answers() { tx = held; }    // the board answers the calibration request itself: drop ours
 	void receive(uint8_t d) {
+		held = tx;
 		if (cal) { if (d == 0xfd) tx.push(0xff); cal = false; return; }
 		if (lgt) { light[d & 0x3f] = d >> 6; lgt = false; revision++; return; }
 		if (d == 0xfb) { cal = true; return; }
@@ -26,6 +28,7 @@ public:
 	template<class A> void visit(A &a) { a(text); a(attr); a(light); a(tx); a(x); a(y); a(sx); a(sy); a(cur); a(last); a(cal); a(lgt); }
 	void restored() { x = unsigned(x) % 40; sx = unsigned(sx) % 40; y &= 1; sy &= 1; text[0][40] = text[1][40] = 0; revision++; }
 private:
+	Fifo<256> held;
 	int x = 0, y = 0, sx = 0, sy = 0; uint8_t cur = 0, last = 0; bool cal = false, lgt = false;
 	void clear() { for (auto &l : text) { memset(l, ' ', 40); l[40] = 0; } memset(attr, 0, sizeof attr); x = y = 0; cur = 0; revision++; }
 	void right() { if (++x >= 40) { x = 0; y ^= 1; } }
