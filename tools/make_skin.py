@@ -240,7 +240,7 @@ class Edit:
         d = s.bd
         for title, x, y, w, h in s.panels:
             d.rectangle([x * S, y * S, (x + w) * S, (y + h) * S], fill=PLATE)
-            if title: d.text(((x + 14) * S, (y + 14) * S), title, font=font(18), fill=INK, anchor="lm"); d.rectangle([(x + 14) * S, (y + 25) * S, (x + w - 14) * S, (y + 28) * S], fill=CYAN)
+            if title: d.text(((x + (40 if B(x, y, w, h) in s.groups else 14)) * S, (y + 14) * S), title, font=font(18), fill=INK, anchor="lm"); d.rectangle([(x + 14) * S, (y + 25) * S, (x + w - 14) * S, (y + 28) * S], fill=CYAN)
         under = [(x, y) for _, x, y, w, h in s.panels]; layer = Image.new("RGBA", s.base.size); layer.paste(s.im, (0, s.dy * S)); s.base.alpha_composite(layer)
         for k in s.kids[s.fixed:]:
             x, y, w, h = map(int, k["bounds"]["bounds"].split()); k["bounds"]["bounds"] = B(x, y + s.dy, w, h)

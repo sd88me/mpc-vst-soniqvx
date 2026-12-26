@@ -70,3 +70,7 @@ Public repo github.com/sd88me/mpc-vst-sd1 (branch main = local tus-engine), pre-
 ## 0.4.1: renamed to SoniqVX
 The user asked for TUS's name. Name, folder, zip and tile say SoniqVX; repo is sd88me/mpc-vst-soniqvx. Kept: uid VfxB, vfxbeta-*.so, vfx-roms/, vfx-favourites.dat
 (saved projects and user data). Local folder is still ~/mpc-vst-sd1.
+
+## 1.0.0 (2026-12-26): first proper release, Gen2 only
+`release/release.sh` (MPC_VST = current mpc-vst-plugins worktree). Catalog entry catalog/plugins/soniqvx.json. Seen on the Live III: loads, PLAY and ENV
+draw, ENV number drag works. Not checked: sound by ear, other tabs, project save/reopen, Gen1/Force. No tested.json yet (needs the user's own test).

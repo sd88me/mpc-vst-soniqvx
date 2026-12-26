@@ -11,12 +11,14 @@ This is an unofficial port by sd88me. Releases up to 0.4.0 were called "VFX Beta
 - Tabs: PLAY, WAVE, ENV (all three envelopes), FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
 - Every voice, sound and effect setting, read back from the synth's own memory. Edits are saved in the MPC project.
 - Favourites: +FAV names and saves a sound (64 at most), and it appears in the MPC's PRESET menu in every project.
-- Test version. 0.4.1 has not been tried inside MPC yet; its engine's speed test ran on an MPC Live III. Projects saved with 0.3.0
-  keep their favourites, but not their edits.
+- For Gen2 MPCs (64-bit, such as the Live III) on MPC OS 3.10.1 or later. There is no 32-bit (Gen1 / Force) release yet.
+- Checked on an MPC Live III: it loads, the pages draw and envelope values drag. Please report anything that sounds wrong.
+- Projects saved with 0.3.0 keep their favourites, but not their edits.
 
 ## Install
-Download the zip from [Releases](https://github.com/sd88me/mpc-vst-soniqvx/releases) and follow `INSTALL.txt` inside it. In short: copy the plugin
-folder into `VST2 Plugins` on a drive, add your ROMs, turn on External Plugin Support and restart the MPC.
+Use the Open MPC [Plugin Manager](https://github.com/open-mpc/plugin-manager), or download from
+[Releases](https://github.com/sd88me/mpc-vst-soniqvx/releases): unzip `SoniqVX-<version>-mpc-sdk.zip` and copy the folder into `VST2 Plugins`
+on a drive. Then add your ROMs, turn on External Plugin Support and restart the MPC.
 
 ## ROMs
 Put these in `vfx-roms/` inside the plugin folder, under any names (no ROMs are provided here, so please don't ask for them):
@@ -32,7 +34,7 @@ Put these in `vfx-roms/` inside the plugin folder, under any names (no ROMs are 
 ## Build
 - `./build-plugin.sh` makes `build/sd88me - VST - SoniqVX/`; `./build-plugin.sh test` only the x86 library for the tests.
 - `tests/run.sh` runs the offline checks (needs ROMs in `private/roms/`).
-- `python3 tools/package_tester.py` makes the zip for testers in `dist/`, and stops if a ROM is in the folder.
+- `release/release.sh` makes the release zips in `dist/release/`, and stops if a ROM is in them.
 
 Start with [docs/HANDOFF.md](docs/HANDOFF.md); [docs/EDITING.md](docs/EDITING.md) explains how the synth takes edits.
 

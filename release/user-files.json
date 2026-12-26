@@ -1,0 +1,8 @@
+[
+  { "path": "vfx-roms", "label": "VFX ROMs",
+    "description": "Your own VFX dumps: OS 2.30 low and high, and wave ROMs u14, u15 and u16. They are not included with the plugin.",
+    "hint": "Two 64 KB OS files and three 512 KB wave ROMs, under any names.",
+    "rules": [
+      { "label": "VFX OS 2.30 (low or high)", "ext": [".bin"], "size": 65536, "unverified": true, "note": "The right size. The plugin checks the exact ROM itself." },
+      { "label": "Wave ROM u14, u15 or u16", "ext": [".bin"], "size": 524288, "unverified": true, "note": "The right size. The plugin checks the exact ROM itself." } ] }
+]
