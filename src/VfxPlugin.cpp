@@ -33,7 +33,7 @@ constexpr float kValueDefault = 819.f / 1023;    // where the engine's slider st
 
 mpc::PluginInfo makeInfo() {
 	mpc::PluginInfo i; i.name = VFX_NAME; i.vendor = "sd88me"; static_assert(sizeof VFX_UID == 5, "four characters");
-	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 100; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
+	i.uniqueId = MPC_FOURCC(VFX_UID[0], VFX_UID[1], VFX_UID[2], VFX_UID[3]); i.version = 101; i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2;
 	return i;
 }
 // <plugin folder>/VST/x.so -> <plugin folder>/vfx-roms

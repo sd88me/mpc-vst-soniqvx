@@ -11,8 +11,10 @@ This is an unofficial port by sd88me. Releases up to 0.4.0 were called "VFX Beta
 - Tabs: PLAY, WAVE, ENV (all three envelopes), FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
 - Every voice, sound and effect setting, read back from the synth's own memory. Edits are saved in the MPC project.
 - Favourites: +FAV names and saves a sound (64 at most), and it appears in the MPC's PRESET menu in every project.
-- For Gen2 MPCs (64-bit, such as the Live III) on MPC OS 3.10.1 or later. There is no 32-bit (Gen1 / Force) release yet.
-- Checked on an MPC Live III: it loads, the pages draw and envelope values drag. Please report anything that sounds wrong.
+- For Gen2 MPCs (64-bit, such as the Live III) and, from 1.0.1, Gen1 MPCs and the Force (32-bit).
+- **On Gen1 and the Force it is heavy:** one copy takes about two thirds of one CPU core (measured on a Force). Expect one instance, and clicks
+  if other heavy plugins run beside it.
+- Checked on an MPC Live III and a Force: it loads and draws. Please report anything that sounds wrong.
 - Projects saved with 0.3.0 keep their favourites, but not their edits.
 
 ## Install

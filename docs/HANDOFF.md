@@ -78,3 +78,6 @@ draw, ENV number drag works. Not checked: sound by ear, other tabs, project save
 Force speed test (32-bit interpreter, engine alone, MPC running, one A17 core): idle 50%, 1 note 55%, 12 notes 64% (two unpinned runs and one pinned agree). Feasible; not yet run inside MPC on a Force.
 
 1.0.0 on the Force (192.168.1.187, /sdcard/VST2 Plugins, stock 5.0.18 userland, 2026-12-26): loads, PLAY draws. Plugin runs on one MPC AudioWorker: that thread 62% of a core idle, 71% with 12 notes. Not checked by ear (clicks). Gen1 not released.
+
+## 1.0.1: Gen1 / Force added (user asked, 2026-12-26)
+Same code, release now has armv7 and aarch64 zips. Only the Force was tried on 32-bit; no Gen1 MPC, no MPC OS 3.9.1.
