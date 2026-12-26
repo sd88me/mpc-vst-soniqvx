@@ -5,8 +5,8 @@ emulation (from [gearmulator](https://github.com/dsp56300/gearmulator)), under t
 
 This is an unofficial port by sd88me. Releases up to 0.4.0 were called "VFX Beta".
 
-![PLAY](docs/skin-preview/play.png)
-![ENV](docs/skin-preview/env.png)
+![PLAY](docs/screenshots/play.png)
+![ENV](docs/screenshots/env.png)
 
 - Tabs: PLAY, WAVE, ENV (all three envelopes), FILTER, OUTPUT, MOD, EFFECTS, and PANEL (the original front panel, two pages).
 - Every voice, sound and effect setting, read back from the synth's own memory. Edits are saved in the MPC project.

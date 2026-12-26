@@ -74,3 +74,5 @@ The user asked for TUS's name. Name, folder, zip and tile say SoniqVX; repo is s
 ## 1.0.0 (2026-12-26): first proper release, Gen2 only
 `release/release.sh` (MPC_VST = current mpc-vst-plugins worktree). Catalog entry catalog/plugins/soniqvx.json. Seen on the Live III: loads, PLAY and ENV
 draw, ENV number drag works. Not checked: sound by ear, other tabs, project save/reopen, Gen1/Force. No tested.json yet (needs the user's own test).
+
+Force speed test (32-bit interpreter, engine alone, MPC running, one A17 core): idle 50%, 1 note 55%, 12 notes 64% (two unpinned runs and one pinned agree). Feasible; not yet run inside MPC on a Force.
