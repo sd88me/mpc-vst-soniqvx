@@ -76,3 +76,5 @@ The user asked for TUS's name. Name, folder, zip and tile say SoniqVX; repo is s
 draw, ENV number drag works. Not checked: sound by ear, other tabs, project save/reopen, Gen1/Force. No tested.json yet (needs the user's own test).
 
 Force speed test (32-bit interpreter, engine alone, MPC running, one A17 core): idle 50%, 1 note 55%, 12 notes 64% (two unpinned runs and one pinned agree). Feasible; not yet run inside MPC on a Force.
+
+1.0.0 on the Force (192.168.1.187, /sdcard/VST2 Plugins, stock 5.0.18 userland, 2026-12-26): loads, PLAY draws. Plugin runs on one MPC AudioWorker: that thread 62% of a core idle, 71% with 12 notes. Not checked by ear (clicks). Gen1 not released.
