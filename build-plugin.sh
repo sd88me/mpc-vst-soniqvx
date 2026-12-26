@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# VFX Beta for both MPC generations -> build/"sd88me - VST - VFX Beta"/ (no ROMs inside).  ./build-plugin.sh [x86 only for tests: test]
+# SoniqVX for both MPC generations -> build/"sd88me - VST - SoniqVX"/ (no ROMs inside).  ./build-plugin.sh [x86 only for tests: test]
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${MPC_SDK:-$HOME/mpc-plugin-builder-sdk-next}"; IMG=jade-builder    # Debian gcc cross compilers (scripts/Dockerfile in mpc-vst-jade)
-T=third_party/tus; OUT="build/sd88me - VST - VFX Beta"
+T=third_party/tus; OUT="build/sd88me - VST - SoniqVX"
 one() { # name, tool prefix, flags, runner...
   local n=$1 t=$2 f=$3; shift 3; mkdir -p "build/so-$n"
   "$@" bash -euc "cd '${WD:-$PWD}'; o=build/so-$n; t=$t
@@ -27,5 +27,5 @@ rm -rf "$OUT"; mkdir -p "$OUT/VST" "$OUT/Plugin Skins" "$OUT/vfx-roms"
 cp build/so-a64/vfx.so "$OUT/VST/vfxbeta-arm64.so"; cp build/so-arm32/vfx.so "$OUT/VST/vfxbeta-arm32.so"
 cp -r skins/. "$OUT/Plugin Skins/"; cp -r browser_images "$OUT/Plugin Skins/"; cp plugin.json "$OUT/"; cp "$SDK/LICENSE" "$OUT/LICENSE-MPC-SDK.txt"
 echo "Put your own VFX ROM dumps here (any file names): VFX OS 2.30 low and high, u14, u15, u16." > "$OUT/vfx-roms/README.txt"
-printf '<?xml version="1.0" encoding="utf-8"?>\n<plugincontent version="1.0">\n    <version>0.4.0.0</version>\n    <uiversion>0.1.0.0</uiversion>\n</plugincontent>\n' > "$OUT/version.xml"
+printf '<?xml version="1.0" encoding="utf-8"?>\n<plugincontent version="1.0">\n    <version>0.4.1.0</version>\n    <uiversion>0.1.0.0</uiversion>\n</plugincontent>\n' > "$OUT/version.xml"
 python3 "$SDK/tools/validate.py" "$OUT"

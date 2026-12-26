@@ -1,4 +1,4 @@
-VFX Beta is free software under the GNU General Public License, version 3 or later, with NO WARRANTY. The full
+SoniqVX for MPC is free software under the GNU General Public License, version 3 or later, with NO WARRANTY. The full
 licence text is in LICENSE-GPL-3.0.txt. The source of this build is in source.tar.gz beside this file.
 
 It contains code from these projects:

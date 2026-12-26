@@ -10,7 +10,7 @@ def font(px): return ImageFont.truetype(ROOT + "/tools/fonts/TitilliumWeb-SemiBo
 class Page:
     def __init__(s, tab, name):
         s.name = name; s.im = Image.new("RGB", (1280 * S, 800 * S), (0, 0, 0)); s.d = ImageDraw.Draw(s.im)
-        for x, a, b in ((18, "TRACK", "Plugin 001"), (370, "PLUGIN", "VFX Beta"), (722, "PRESET", "TRANS-TINE")): s.t(a, x, 38, 16, "lm", DIM); s.t(b, x, 72, 28, "lm")
+        for x, a, b in ((18, "TRACK", "Plugin 001"), (370, "PLUGIN", "SoniqVX"), (722, "PRESET", "TRANS-TINE")): s.t(a, x, 38, 16, "lm", DIM); s.t(b, x, 72, 28, "lm")
         s.d.rectangle([0, 110 * S, 1280 * S, 738 * S], fill=(33, 35, 38))
         for y in range(110, 738): s.d.line([0, y * S, 1280 * S, y * S], fill=tuple(int(c * (1.12 - .22 * (y - 110) / 628)) for c in (34, 36, 40)), width=S)
         tabs = ["PLAY", "WAVE", "FILTER", "OUTPUT", "MOD", "EFFECTS", "PANEL"]

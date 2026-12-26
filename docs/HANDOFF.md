@@ -66,3 +66,7 @@ Local git only, no remote. Not installed on the Force.
 ## 2026-12-26: published
 Public repo github.com/sd88me/mpc-vst-sd1 (branch main = local tus-engine), pre-release v0.4.0 with the tester zip. 0.4.0 installed on the Live III
 (0.3.0 backed up in /nvme/plugin-backups/vfxbeta-0.3.0-20261226.tar); not yet opened on a track.
+
+## 0.4.1: renamed to SoniqVX
+The user asked for TUS's name. Name, folder, zip and tile say SoniqVX; repo is sd88me/mpc-vst-soniqvx. Kept: uid VfxB, vfxbeta-*.so, vfx-roms/, vfx-favourites.dat
+(saved projects and user data). Local folder is still ~/mpc-vst-sd1.

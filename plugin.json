@@ -1,7 +1,7 @@
 {
-  "name": "VFX Beta",
+  "name": "SoniqVX",
   "manufacturer": "sd88me",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "format": "vst2",
   "kind": "instrument",
   "uid": "VfxB",
@@ -10,7 +10,7 @@
   "category": "Synth",
   "file32": "VST/vfxbeta-arm32.so",
   "file64": "VST/vfxbeta-arm64.so",
-  "description": "A VFX family synthesizer emulation built on The Usual Suspects' SoniqVX emulation. Needs your own ROM dumps in vfx-roms/ inside the plugin folder.",
+  "description": "An unofficial port of The Usual Suspects' SoniqVX emulation, a VFX family synthesizer. Needs your own ROM dumps in vfx-roms/ inside the plugin folder.",
   "author": "sd88me",
   "license": "GPL-3.0-or-later"
 }

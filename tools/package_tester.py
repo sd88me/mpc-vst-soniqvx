@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Zips the built plugin for testers: dist/VFX-Beta-<version>-tester.zip. Never contains ROMs."""
+"""Zips the built plugin for testers: dist/SoniqVX-<version>-tester.zip. Never contains ROMs."""
 import json, os, subprocess, zipfile, zlib
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); NAME = "sd88me - VST - VFX Beta"; SRC = ROOT + "/build/" + NAME
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); NAME = "sd88me - VST - SoniqVX"; SRC = ROOT + "/build/" + NAME
 ver = json.load(open(SRC + "/plugin.json"))["version"]
-INSTALL = """VFX Beta %s - test version for Akai MPC standalone
+INSTALL = """SoniqVX %s - test version for Akai MPC standalone
 ==================================================
 
 A VFX synthesizer emulation built on The Usual Suspects' SoniqVX. It needs your own
@@ -31,8 +31,12 @@ INSTALL
    If one is missing, the display says which.
 
 4. On the MPC: Preferences > Enhancements > External Plugin Support: ON.
-5. Restart the MPC, then add "VFX Beta" to a plugin track. It takes a few
+5. Restart the MPC, then add "SoniqVX" to a plugin track. It takes a few
    seconds to start, like the real one.
+
+COMING FROM "VFX Beta" (0.4.0 or older): this is the same plugin under a new
+name. Move your "vfx-roms" folder from "sd88me - VST - VFX Beta" into the new
+folder, then delete the old folder. Don't keep both.
 
 UPDATING: replace the plugin folder, but keep your "vfx-roms" folder: it holds
 your ROMs and your favourites. Projects saved with 0.3.0 do not get their edits
@@ -66,7 +70,7 @@ files = sorted(os.path.relpath(os.path.join(d, f), SRC) for d, _, fs in os.walk(
 for f in files:    # only known kinds of file, and in vfx-roms nothing but the note
     assert f.endswith((".png", ".json", ".xml", ".txt")) or f in ("VST/vfxbeta-arm32.so", "VST/vfxbeta-arm64.so"), "unexpected file: " + f
     assert not f.startswith("vfx-roms/") or f == "vfx-roms/README.txt", "ROM folder is not empty: " + f
-os.makedirs(ROOT + "/dist", exist_ok=True); out = ROOT + "/dist/VFX-Beta-%s-tester.zip" % ver
+os.makedirs(ROOT + "/dist", exist_ok=True); out = ROOT + "/dist/SoniqVX-%s-tester.zip" % ver
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.writestr("INSTALL.txt", INSTALL.replace("\n", "\r\n")); z.writestr("LICENCES.txt", LICENCES.replace("\n", "\r\n"))
     z.writestr("LICENSE-GPL-3.0.txt", GPL.replace("\n", "\r\n")); z.writestr("source.tar.gz", source)
