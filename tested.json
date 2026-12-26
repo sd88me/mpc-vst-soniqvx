@@ -1,4 +1,6 @@
 [
   { "id": "soniqvx", "version": "1.0.0", "device": "MPC Live III (Gen2)", "firmware": "3.11.0", "date": "2026-12-26" },
-  { "id": "soniqvx", "version": "1.0.0", "device": "Force (Gen1)", "firmware": "3.10.1", "date": "2026-12-26" }
+  { "id": "soniqvx", "version": "1.0.0", "device": "Force (Gen1)", "firmware": "3.10.1", "date": "2026-12-26" },
+  { "id": "soniqvx", "version": "1.0.1", "device": "MPC Live III (Gen2)", "firmware": "3.11.0", "date": "2026-12-26" },
+  { "id": "soniqvx", "version": "1.0.1", "device": "Force (Gen1)", "firmware": "3.10.1", "date": "2026-12-26" }
 ]
